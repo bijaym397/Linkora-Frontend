@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "121630284482",
+    "project_id": "linkora-dev-bm-2026",
+    "storage_bucket": "linkora-dev-bm-2026.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:121630284482:android:468767dfffc5687a44f95b",
+        "android_client_info": {
+          "package_name": "com.example.linkora"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD0FI1MSgICnEeUsaG8Djf6XbV_mTNi6GE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
