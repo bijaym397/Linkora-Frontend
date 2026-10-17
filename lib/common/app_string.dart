@@ -1,6 +1,60 @@
 class AppStrings {
   // General
   static const String appName = 'Linkora';
+  static const String tagline = 'Buy. Sell. Work. Connect.';
+
+  // Landing / Onboarding Page
+  static const String skip = 'Skip';
+  static const String next = 'Next';
+  static const String getStarted = 'Get Started';
+  static const String exploreNow = 'Explore Now';
+
+  static const String onboardingTitle1 = 'Welcome to Linkora';
+  static const String onboardingDesc1 = 'Your ultimate all-in-one platform to buy, sell, work, and hire skilled local professionals with ease.';
+
+  static const String onboardingTitle2 = 'Buy & Sell Seamlessly';
+  static const String onboardingDesc2 = 'List your items in seconds and discover thousands of verified products from trusted sellers nearby.';
+
+  static const String onboardingTitle3 = 'Find Your Next Opportunity';
+  static const String onboardingDesc3 = 'Explore exciting career paths, freelance gigs, and local job openings tailored to your skills.';
+
+  static const String onboardingTitle4 = 'Hire Workers & Smart Search';
+  static const String onboardingDesc4 = 'Connect instantly with vetted technicians, professionals, and services powered by intelligent suggestions.';
+
+  // Home Screen
+  static const String locationDefault = 'Bengaluru';
+  static const String searchHint = 'Search products, jobs, people...';
+  static const String buyAction = 'Buy';
+  static const String sellAction = 'Sell';
+  static const String findJobAction = 'Find Job';
+  static const String hireWorkerAction = 'Hire Worker';
+  static const String bannerTitle = 'Grow Together with Linkora';
+  static const String bannerSubtitle = 'Shop • Work • Connect';
+  static const String popularCategories = 'Popular Categories';
+  static const String seeAll = 'See all →';
+  static const String electronics = 'Electronics';
+  static const String vehicles = 'Vehicles';
+  static const String jobs = 'Jobs';
+  static const String services = 'Services';
+  static const String recommendedForYou = 'Recommended for You';
+
+  // Bottom Nav
+  static const String homeTab = 'Home';
+  static const String favoriteTab = 'Favorite';
+  static const String chatTab = 'Chat';
+  static const String profileTab = 'Profile';
+
+  // Search Screen
+  static const String searchCategoryAll = 'All';
+  static const String searchCategoryProducts = 'Products';
+  static const String searchCategoryBuy = 'Buy';
+  static const String searchCategoryJobs = 'Jobs';
+  static const String searchCategoryWorkers = 'Workers';
+  static const String filterLocation = 'Location';
+  static const String filterPrice = 'Price';
+  static const String filterSort = 'Sort';
+  static const String forSale = 'For Sale';
+  static const String forBuy = 'Buy';
 
 
   /// SPHelper

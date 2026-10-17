@@ -2,7 +2,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:linkora/view/splash_view.dart';
 import 'firebase_options.dart';
-
 import 'linkora.dart';
 
 void main() async {
@@ -16,8 +15,7 @@ void main() async {
     persistenceEnabled: true,
   );
 
-  runApp(const MyApp(),
-  );
+  runApp(const MyApp());
 }
 
 class MyApp extends StatelessWidget {
@@ -28,46 +26,73 @@ class MyApp extends StatelessWidget {
     return MaterialApp(
       title: AppStrings.appName,
       debugShowCheckedModeBanner: false,
+      themeMode: ThemeMode.dark,
 
-      theme: ThemeData(
+      darkTheme: ThemeData(
         useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFFFF5A75),
-          brightness: Brightness.light,
-          primary: const Color(0xFFFF5A75),
-          secondary: const Color(0xFF3282F6),
-          surface: Colors.white,
+        brightness: Brightness.dark,
+        scaffoldBackgroundColor: AppColors.background,
+
+        colorScheme: const ColorScheme.dark(
+          primary: AppColors.primaryCyan,
+          secondary: AppColors.primaryLightBlue,
+          tertiary: AppColors.primaryBlue,
+          surface: AppColors.surfaceDark,
+          onSurface: AppColors.textPrimary,
+          surfaceContainer: AppColors.cardDark,
         ),
 
-        scaffoldBackgroundColor: const Color(0xFFF8FAFC),
-
         appBarTheme: const AppBarTheme(
-          backgroundColor: Colors.white,
-          foregroundColor: Color(0xFF17293F),
+          backgroundColor: AppColors.background,
+          foregroundColor: AppColors.textPrimary,
           elevation: 0,
           centerTitle: true,
         ),
 
-        floatingActionButtonTheme:
-        const FloatingActionButtonThemeData(
-          backgroundColor: Color(0xFFFF5A75),
-          foregroundColor: Colors.white,
+        floatingActionButtonTheme: const FloatingActionButtonThemeData(
+          backgroundColor: AppColors.primaryCyan,
+          foregroundColor: AppColors.background,
         ),
 
         elevatedButtonTheme: ElevatedButtonThemeData(
           style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFFFF5A75),
+            backgroundColor: AppColors.primaryBlue,
             foregroundColor: Colors.white,
-            elevation: 0,
+            elevation: 8,
+            shadowColor: const Color(0x6600F2FE),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16),
             ),
-            padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 24),
+            padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 28),
+          ),
+        ),
+
+        cardTheme: CardThemeData(
+          color: AppColors.cardDark,
+          elevation: 4,
+          shadowColor: Colors.black45,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+            side: const BorderSide(color: AppColors.cardBorder, width: 1.2),
           ),
         ),
       ),
 
-      home: SplashView(),
+      theme: ThemeData(
+        useMaterial3: true,
+        brightness: Brightness.dark,
+        scaffoldBackgroundColor: AppColors.background,
+
+        colorScheme: const ColorScheme.dark(
+          primary: AppColors.primaryCyan,
+          secondary: AppColors.primaryLightBlue,
+          tertiary: AppColors.primaryBlue,
+          surface: AppColors.surfaceDark,
+          onSurface: AppColors.textPrimary,
+        ),
+      ),
+
+      home: const SplashView(),
     );
   }
 }
