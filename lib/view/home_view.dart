@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../common/app_colors.dart';
 import '../common/app_string.dart';
+import 'login_view.dart';
+import 'search_view.dart';
 
 class HomeView extends StatefulWidget {
   const HomeView({super.key});
@@ -9,74 +11,455 @@ class HomeView extends StatefulWidget {
   State<HomeView> createState() => _HomeViewState();
 }
 
-class _HomeViewState extends State<HomeView> {
+class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
   int _selectedBottomIndex = 0;
   bool _isWishlisted = false;
+
+  late final AnimationController _fabPulseController;
+  late final Animation<double> _fabPulseAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+    _fabPulseController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1800),
+    )..repeat(reverse: true);
+
+    _fabPulseAnimation = Tween<double>(begin: 1.0, end: 1.08).animate(
+      CurvedAnimation(
+        parent: _fabPulseController,
+        curve: Curves.easeInOut,
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _fabPulseController.dispose();
+    super.dispose();
+  }
+
+  void _openGlobalSearch([String query = 'laptop']) {
+    Navigator.of(context).push(
+      PageRouteBuilder(
+        pageBuilder: (context, animation, secondaryAnimation) =>
+            SearchView(initialQuery: query),
+        transitionsBuilder: (context, animation, secondaryAnimation, child) {
+          return FadeTransition(
+            opacity: animation,
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(0, 0.05),
+                end: Offset.zero,
+              ).animate(
+                CurvedAnimation(
+                  parent: animation,
+                  curve: Curves.easeOutCubic,
+                ),
+              ),
+              child: child,
+            ),
+          );
+        },
+        transitionDuration: const Duration(milliseconds: 400),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
+
+      // Animated Page Switcher between 4 main tabs
       body: SafeArea(
-        child: Column(
-          children: [
-            // Top Header & Search Area (Fixed Header)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(18, 12, 18, 8),
-              child: Column(
-                children: [
-                  _buildTopHeaderBar(),
-                  const SizedBox(height: 14),
-                  _buildSearchBar(),
-                ],
+        child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 400),
+          switchInCurve: Curves.easeOutCubic,
+          switchOutCurve: Curves.easeInCubic,
+          transitionBuilder: (child, animation) {
+            return FadeTransition(
+              opacity: animation,
+              child: SlideTransition(
+                position: Tween<Offset>(
+                  begin: const Offset(0.02, 0),
+                  end: Offset.zero,
+                ).animate(animation),
+                child: child,
               ),
-            ),
-
-            // Scrollable Main Content
-            Expanded(
-              child: SingleChildScrollView(
-                physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Top 4 Action Shortcut Grid (Buy, Sell, Find Job, Hire Worker)
-                    _buildTopActionShortcuts(),
-
-                    const SizedBox(height: 20),
-
-                    // Promotional Banner ("Grow Together with Linkora")
-                    _buildPromotionalBanner(),
-
-                    const SizedBox(height: 22),
-
-                    // Popular Categories Section
-                    _buildPopularCategoriesSection(),
-
-                    const SizedBox(height: 24),
-
-                    // Recommended for You Section
-                    _buildRecommendedSection(),
-
-                    const SizedBox(height: 20),
-                  ],
-                ),
-              ),
-            ),
-          ],
+            );
+          },
+          child: _buildSelectedTabPage(_selectedBottomIndex),
         ),
       ),
 
-      // Bottom Navigation Bar
+      // Circular Floating Action Button with Glowing Circular Border Ring
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
+      floatingActionButton: ScaleTransition(
+        scale: _fabPulseAnimation,
+        child: Container(
+          width: 62,
+          height: 62,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: const LinearGradient(
+              colors: [
+                AppColors.primaryCyan,
+                AppColors.primaryLightBlue,
+                AppColors.primaryBlue,
+              ],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.primaryCyan.withOpacity(0.45),
+                blurRadius: 16,
+                spreadRadius: 2,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Container(
+            margin: const EdgeInsets.all(3),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: AppColors.background,
+              border: Border.all(
+                color: AppColors.primaryCyan,
+                width: 2.5,
+              ),
+            ),
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: () => _openGlobalSearch('laptop'),
+                child: const Center(
+                  child: Icon(
+                    Icons.add_rounded,
+                    color: AppColors.primaryCyan,
+                    size: 32,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+
+      // 4-Item Bottom Navigation Bar
       bottomNavigationBar: _buildBottomNavigationBar(),
     );
   }
 
-  /// 1. Top Header Bar (Location + Notification + User Avatar)
+  /// Returns the corresponding view widget for each of the 4 bottom tabs
+  Widget _buildSelectedTabPage(int index) {
+    switch (index) {
+      case 0:
+        return _buildHomeTabPage();
+      case 1:
+        return _buildFavoriteTabPage();
+      case 2:
+        return _buildChatTabPage();
+      case 3:
+        return _buildProfileTabPage();
+      default:
+        return _buildHomeTabPage();
+    }
+  }
+
+  // ================= TAB 0: HOME TAB PAGE =================
+  Widget _buildHomeTabPage() {
+    return Column(
+      key: const ValueKey('home_tab'),
+      children: [
+        // Fixed Top Header & Search Bar
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 12, 18, 8),
+          child: Column(
+            children: [
+              _buildTopHeaderBar(),
+              const SizedBox(height: 14),
+              _buildSearchBar(),
+            ],
+          ),
+        ),
+
+        // Scrollable Home Feed
+        Expanded(
+          child: SingleChildScrollView(
+            physics: const BouncingScrollPhysics(),
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildTopActionShortcuts(),
+                const SizedBox(height: 20),
+                _buildPromotionalBanner(),
+                const SizedBox(height: 22),
+                _buildPopularCategoriesSection(),
+                const SizedBox(height: 24),
+                _buildRecommendedSection(),
+                const SizedBox(height: 30),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ================= TAB 1: FAVORITE TAB PAGE =================
+  Widget _buildFavoriteTabPage() {
+    return Column(
+      key: const ValueKey('favorite_tab'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(20),
+          child: Row(
+            children: [
+              const Icon(Icons.favorite_rounded, color: Color(0xFFEF4444), size: 28),
+              const SizedBox(width: 10),
+              Text(
+                AppStrings.favoriteTab,
+                style: const TextStyle(
+                  color: Color(0xFF0F172A),
+                  fontSize: 24,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            physics: const BouncingScrollPhysics(),
+            children: [
+              _buildRecommendedSection(),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ================= TAB 2: CHAT TAB PAGE =================
+  Widget _buildChatTabPage() {
+    return Column(
+      key: const ValueKey('chat_tab'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(20),
+          child: Row(
+            children: [
+              const Icon(Icons.chat_bubble_rounded, color: Color(0xFF2563EB), size: 28),
+              const SizedBox(width: 10),
+              Text(
+                AppStrings.chatTab,
+                style: const TextStyle(
+                  color: Color(0xFF0F172A),
+                  fontSize: 24,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: ListView.builder(
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            physics: const BouncingScrollPhysics(),
+            itemCount: 4,
+            itemBuilder: (context, index) {
+              final names = ['Ankit Kumar', 'Priya Sharma', 'Rahul Verma', 'Sneha Patel'];
+              final messages = [
+                'Is the Sony Headphones still available?',
+                'I am interested in hiring a technician.',
+                'Can we negotiate the price?',
+                'Thanks for the quick response!'
+              ];
+              final times = ['2m ago', '1h ago', '3h ago', '1d ago'];
+
+              return Container(
+                margin: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: const Color(0xFFE2E8F0), width: 1),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.02),
+                      blurRadius: 10,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 22,
+                      backgroundColor: AppColors.primaryLightBlue.withOpacity(0.2),
+                      child: Text(
+                        names[index][0],
+                        style: const TextStyle(
+                          color: Color(0xFF2563EB),
+                          fontWeight: FontWeight.bold,
+                          fontSize: 18,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                names[index],
+                                style: const TextStyle(
+                                  color: Color(0xFF0F172A),
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 15,
+                                ),
+                              ),
+                              Text(
+                                times[index],
+                                style: const TextStyle(
+                                  color: Color(0xFF94A3B8),
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            messages[index],
+                            style: const TextStyle(
+                              color: Color(0xFF64748B),
+                              fontSize: 13,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ================= TAB 3: PROFILE TAB PAGE =================
+  Widget _buildProfileTabPage() {
+    return SingleChildScrollView(
+      key: const ValueKey('profile_tab'),
+      physics: const BouncingScrollPhysics(),
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        children: [
+          Container(
+            width: 90,
+            height: 90,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: AppColors.primaryCyan, width: 3),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.primaryCyan.withOpacity(0.3),
+                  blurRadius: 16,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: ClipOval(
+              child: CustomPaint(
+                painter: _UserAvatarPainter(),
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          const Text(
+            'Bijay Mandal',
+            style: TextStyle(
+              color: Color(0xFF0F172A),
+              fontSize: 22,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'bijay@example.com',
+            style: TextStyle(
+              color: Color(0xFF64748B),
+              fontSize: 14,
+            ),
+          ),
+          const SizedBox(height: 28),
+          _buildProfileMenuTile(Icons.person_outline_rounded, AppStrings.myProfile),
+          _buildProfileMenuTile(Icons.favorite_outline_rounded, AppStrings.myWishlist),
+          _buildProfileMenuTile(Icons.star_outline_rounded, AppStrings.rateApp),
+          _buildProfileMenuTile(Icons.share_outlined, AppStrings.shareFriends),
+          _buildProfileMenuTile(Icons.description_outlined, AppStrings.termsConditions),
+          _buildProfileMenuTile(Icons.logout_rounded, AppStrings.logout, isRed: true),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildProfileMenuTile(IconData icon, String title, {bool isRed = false}) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE2E8F0), width: 1),
+      ),
+      child: ListTile(
+        leading: Icon(
+          icon,
+          color: isRed ? const Color(0xFFEF4444) : const Color(0xFF1E293B),
+        ),
+        title: Text(
+          title,
+          style: TextStyle(
+            color: isRed ? const Color(0xFFEF4444) : const Color(0xFF0F172A),
+            fontWeight: FontWeight.w600,
+            fontSize: 15,
+          ),
+        ),
+        trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 16, color: Color(0xFF94A3B8)),
+        onTap: () {
+          Navigator.of(context).push(
+            PageRouteBuilder(
+              pageBuilder: (context, animation, secondaryAnimation) => const LoginView(),
+              transitionsBuilder: (context, animation, secondaryAnimation, child) {
+                return FadeTransition(opacity: animation, child: child);
+              },
+              transitionDuration: const Duration(milliseconds: 400),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  /// 1. Top Header Bar
   Widget _buildTopHeaderBar() {
     return Row(
       children: [
-        // Location Selector
         InkWell(
           onTap: () {},
           borderRadius: BorderRadius.circular(12),
@@ -108,10 +491,7 @@ class _HomeViewState extends State<HomeView> {
             ),
           ),
         ),
-
         const Spacer(),
-
-        // Notification Bell Icon with Badge
         Stack(
           children: [
             Container(
@@ -119,13 +499,6 @@ class _HomeViewState extends State<HomeView> {
                 color: Colors.white,
                 shape: BoxShape.circle,
                 border: Border.all(color: const Color(0xFFE2E8F0), width: 1),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.03),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
               ),
               child: IconButton(
                 icon: const Icon(
@@ -143,30 +516,20 @@ class _HomeViewState extends State<HomeView> {
                 width: 9,
                 height: 9,
                 decoration: const BoxDecoration(
-                  color: Color(0xFFEF4444), // Red notification dot
+                  color: Color(0xFFEF4444),
                   shape: BoxShape.circle,
                 ),
               ),
             ),
           ],
         ),
-
         const SizedBox(width: 12),
-
-        // User Avatar
         Container(
           width: 42,
           height: 42,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             border: Border.all(color: AppColors.primaryCyan, width: 2),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.primaryCyan.withOpacity(0.25),
-                blurRadius: 8,
-                offset: const Offset(0, 2),
-              ),
-            ],
           ),
           child: ClipOval(
             child: CustomPaint(
@@ -180,50 +543,47 @@ class _HomeViewState extends State<HomeView> {
 
   /// 2. Search Bar
   Widget _buildSearchBar() {
-    return Container(
-      width: double.infinity,
-      height: 50,
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(25),
-        border: Border.all(color: const Color(0xFFE2E8F0), width: 1.2),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.04),
-            blurRadius: 12,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          const Icon(
-            Icons.search_rounded,
-            color: Color(0xFF64748B),
-            size: 22,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: TextField(
-              decoration: InputDecoration(
-                hintText: AppStrings.searchHint,
-                hintStyle: const TextStyle(
-                  color: Color(0xFF94A3B8),
-                  fontSize: 14,
-                  fontWeight: FontWeight.w400,
-                ),
-                border: InputBorder.none,
-                isDense: true,
+    return GestureDetector(
+      onTap: () => _openGlobalSearch('laptop'),
+      child: Container(
+        width: double.infinity,
+        height: 50,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(25),
+          border: Border.all(color: const Color(0xFFE2E8F0), width: 1.2),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.04),
+              blurRadius: 12,
+              offset: const Offset(0, 3),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            const Icon(
+              Icons.search_rounded,
+              color: Color(0xFF64748B),
+              size: 22,
+            ),
+            const SizedBox(width: 12),
+            Text(
+              AppStrings.searchHint,
+              style: const TextStyle(
+                color: Color(0xFF94A3B8),
+                fontSize: 14,
+                fontWeight: FontWeight.w400,
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
-  /// 3. Top 4 Action Shortcuts Grid (Buy, Sell, Find Job, Hire Worker)
+  /// 3. Shortcuts
   Widget _buildTopActionShortcuts() {
     return Row(
       children: [
@@ -282,7 +642,7 @@ class _HomeViewState extends State<HomeView> {
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          onTap: () {},
+          onTap: () => _openGlobalSearch(label.toLowerCase()),
           borderRadius: BorderRadius.circular(18),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -292,13 +652,6 @@ class _HomeViewState extends State<HomeView> {
                 decoration: BoxDecoration(
                   color: Colors.white,
                   shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                      color: iconColor.withOpacity(0.15),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
                 ),
                 child: Icon(icon, color: iconColor, size: 22),
               ),
@@ -311,8 +664,6 @@ class _HomeViewState extends State<HomeView> {
                   fontWeight: FontWeight.bold,
                 ),
                 textAlign: TextAlign.center,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
               ),
             ],
           ),
@@ -321,7 +672,7 @@ class _HomeViewState extends State<HomeView> {
     );
   }
 
-  /// 4. Promotional Banner ("Grow Together with Linkora")
+  /// 4. Promotional Banner
   Widget _buildPromotionalBanner() {
     return Container(
       width: double.infinity,
@@ -337,19 +688,11 @@ class _HomeViewState extends State<HomeView> {
           begin: Alignment.centerLeft,
           end: Alignment.centerRight,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF3B82F6).withOpacity(0.15),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(20),
         child: Stack(
           children: [
-            // Text Details
             Padding(
               padding: const EdgeInsets.all(18),
               child: Column(
@@ -362,7 +705,6 @@ class _HomeViewState extends State<HomeView> {
                       color: Color(0xFF0F172A),
                       fontSize: 19,
                       fontWeight: FontWeight.w900,
-                      letterSpacing: -0.2,
                     ),
                   ),
                   const SizedBox(height: 6),
@@ -377,8 +719,6 @@ class _HomeViewState extends State<HomeView> {
                 ],
               ),
             ),
-
-            // Right Vector Illustration
             Positioned(
               right: -10,
               top: 0,
@@ -394,7 +734,7 @@ class _HomeViewState extends State<HomeView> {
     );
   }
 
-  /// 5. Popular Categories Section
+  /// 5. Categories
   Widget _buildPopularCategoriesSection() {
     return Column(
       children: [
@@ -410,12 +750,7 @@ class _HomeViewState extends State<HomeView> {
               ),
             ),
             TextButton(
-              onPressed: () {},
-              style: TextButton.styleFrom(
-                padding: EdgeInsets.zero,
-                minimumSize: Size.zero,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
+              onPressed: () => _openGlobalSearch('categories'),
               child: Text(
                 AppStrings.seeAll,
                 style: const TextStyle(
@@ -427,9 +762,7 @@ class _HomeViewState extends State<HomeView> {
             ),
           ],
         ),
-
         const SizedBox(height: 14),
-
         Row(
           children: [
             Expanded(
@@ -472,7 +805,7 @@ class _HomeViewState extends State<HomeView> {
     required Color badgeColor,
   }) {
     return InkWell(
-      onTap: () {},
+      onTap: () => _openGlobalSearch(label.toLowerCase()),
       borderRadius: BorderRadius.circular(14),
       child: Column(
         children: [
@@ -482,13 +815,6 @@ class _HomeViewState extends State<HomeView> {
             decoration: BoxDecoration(
               color: badgeColor,
               borderRadius: BorderRadius.circular(16),
-              boxShadow: [
-                BoxShadow(
-                  color: badgeColor.withOpacity(0.3),
-                  blurRadius: 10,
-                  offset: const Offset(0, 3),
-                ),
-              ],
             ),
             child: Icon(icon, color: Colors.white, size: 26),
           ),
@@ -500,14 +826,13 @@ class _HomeViewState extends State<HomeView> {
               fontSize: 12,
               fontWeight: FontWeight.w700,
             ),
-            textAlign: TextAlign.center,
           ),
         ],
       ),
     );
   }
 
-  /// 6. Recommended for You Section (Sony Headphones Card)
+  /// 6. Recommended Section
   Widget _buildRecommendedSection() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -520,162 +845,136 @@ class _HomeViewState extends State<HomeView> {
             fontWeight: FontWeight.w800,
           ),
         ),
-
         const SizedBox(height: 14),
-
-        // Product Card (Matching image)
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: const Color(0xFFE2E8F0), width: 1.2),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.04),
-                blurRadius: 14,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Row(
-            children: [
-              // Product Image (Sony Headphones)
-              Container(
-                width: 100,
-                height: 100,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF1F5F9),
-                  borderRadius: BorderRadius.circular(16),
+        GestureDetector(
+          onTap: () => _openGlobalSearch('headphones'),
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: const Color(0xFFE2E8F0), width: 1.2),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 100,
+                  height: 100,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF1F5F9),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: CustomPaint(
+                    painter: _HeadphonesPainter(),
+                  ),
                 ),
-                child: CustomPaint(
-                  painter: _HeadphonesPainter(),
-                ),
-              ),
-
-              const SizedBox(width: 14),
-
-              // Product Info
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        // "For Sale" Green Pill Tag
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFDCFCE7),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: const Text(
-                            'For Sale',
-                            style: TextStyle(
-                              color: Color(0xFF15803D),
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFDCFCE7),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: const Text(
+                              'For Sale',
+                              style: TextStyle(
+                                color: Color(0xFF15803D),
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                              ),
                             ),
                           ),
-                        ),
-
-                        // Heart / Wishlist Icon
-                        IconButton(
-                          icon: Icon(
-                            _isWishlisted ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                            color: _isWishlisted ? const Color(0xFFEF4444) : const Color(0xFF64748B),
-                            size: 22,
+                          IconButton(
+                            icon: Icon(
+                              _isWishlisted
+                                  ? Icons.favorite_rounded
+                                  : Icons.favorite_border_rounded,
+                              color: _isWishlisted
+                                  ? const Color(0xFFEF4444)
+                                  : const Color(0xFF64748B),
+                              size: 22,
+                            ),
+                            onPressed: () {
+                              setState(() {
+                                _isWishlisted = !_isWishlisted;
+                              });
+                            },
                           ),
-                          onPressed: () {
-                            setState(() {
-                              _isWishlisted = !_isWishlisted;
-                            });
-                          },
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(),
-                        ),
-                      ],
-                    ),
-
-                    const SizedBox(height: 6),
-
-                    const Text(
-                      'Sony Headphones',
-                      style: TextStyle(
-                        color: Color(0xFF0F172A),
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
+                        ],
                       ),
-                    ),
-
-                    const SizedBox(height: 4),
-
-                    const Text(
-                      '₹3,999',
-                      style: TextStyle(
-                        color: Color(0xFF0F172A),
-                        fontSize: 18,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-
-                    const SizedBox(height: 4),
-
-                    const Row(
-                      children: [
-                        Icon(
-                          Icons.location_on_rounded,
-                          color: Color(0xFF64748B),
-                          size: 14,
+                      const SizedBox(height: 4),
+                      const Text(
+                        'Sony Headphones',
+                        style: TextStyle(
+                          color: Color(0xFF0F172A),
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
                         ),
-                        SizedBox(width: 4),
-                        Text(
-                          'Bengaluru • 2 km',
-                          style: TextStyle(
+                      ),
+                      const SizedBox(height: 4),
+                      const Text(
+                        '₹3,999',
+                        style: TextStyle(
+                          color: Color(0xFF0F172A),
+                          fontSize: 18,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      const Row(
+                        children: [
+                          Icon(
+                            Icons.location_on_rounded,
                             color: Color(0xFF64748B),
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
+                            size: 14,
                           ),
-                        ),
-                      ],
-                    ),
-                  ],
+                          SizedBox(width: 4),
+                          Text(
+                            'Bengaluru • 2 km',
+                            style: TextStyle(
+                              color: Color(0xFF64748B),
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ],
     );
   }
 
-  /// 7. Bottom Navigation Bar
+  /// 7. Bottom Navigation Bar (4 Items: Home, Favorite, Chat, Profile)
   Widget _buildBottomNavigationBar() {
-    return Container(
-      height: 72,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border(
-          top: BorderSide(color: const Color(0xFFE2E8F0), width: 1),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 10,
-            offset: const Offset(0, -2),
-          ),
-        ],
-      ),
+    return BottomAppBar(
+      height: 68,
+      color: Colors.white,
+      shape: const CircularNotchedRectangle(),
+      notchMargin: 8,
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
           _buildNavItem(0, Icons.home_rounded, AppStrings.homeTab),
-          _buildNavItem(1, Icons.storefront_rounded, AppStrings.marketplaceTab),
-          _buildNavItem(2, Icons.work_outline_rounded, AppStrings.jobsTab),
-          _buildNavItem(3, Icons.chat_bubble_outline_rounded, AppStrings.chatsTab),
-          _buildNavItem(4, Icons.person_outline_rounded, AppStrings.profileTab),
+          _buildNavItem(1, Icons.favorite_rounded, AppStrings.favoriteTab),
+          const SizedBox(width: 48), // Gap for central circular FAB
+          _buildNavItem(2, Icons.chat_bubble_rounded, AppStrings.chatTab),
+          _buildNavItem(3, Icons.person_rounded, AppStrings.profileTab),
         ],
       ),
     );
@@ -691,11 +990,13 @@ class _HomeViewState extends State<HomeView> {
           _selectedBottomIndex = index;
         });
       },
+      borderRadius: BorderRadius.circular(12),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(icon, color: color, size: 24),
-          const SizedBox(height: 4),
+          Icon(icon, color: color, size: 22),
+          const SizedBox(height: 2),
           Text(
             label,
             style: TextStyle(

@@ -55,6 +55,19 @@ class AppStrings {
   static const String filterSort = 'Sort';
   static const String forSale = 'For Sale';
   static const String forBuy = 'Buy';
+  // Login Screen
+  static const String welcomeBack = 'Welcome Back!';
+  static const String signInSubtitle = 'Sign in to access your saved items, jobs, and messages.';
+  static const String emailOrPhone = 'Email or Phone Number';
+  static const String password = 'Password';
+  static const String forgotPassword = 'Forgot Password?';
+  static const String signIn = 'Sign In';
+  static const String orContinueWith = 'Or continue with';
+  static const String continueWithGoogle = 'Continue with Google';
+  static const String continueWithApple = 'Continue with Apple';
+  static const String continueWithPhone = 'Continue with Phone';
+  static const String dontHaveAccount = "Don't have an account? ";
+  static const String signUp = 'Sign Up';
 
 
   /// SPHelper

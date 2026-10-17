@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../common/app_colors.dart';
 import '../common/app_string.dart';
 import 'home_view.dart';
+import 'login_view.dart';
 
 class LandingView extends StatefulWidget {
   const LandingView({super.key});
@@ -101,6 +102,20 @@ class _LandingViewState extends State<LandingView> {
           return FadeTransition(opacity: animation, child: child);
         },
         transitionDuration: const Duration(milliseconds: 600),
+      ),
+    );
+  }
+
+  void _navigateToLogin() {
+    _autoScrollTimer?.cancel();
+    if (!mounted) return;
+    Navigator.of(context).push(
+      PageRouteBuilder(
+        pageBuilder: (context, animation, secondaryAnimation) => const LoginView(),
+        transitionsBuilder: (context, animation, secondaryAnimation, child) {
+          return FadeTransition(opacity: animation, child: child);
+        },
+        transitionDuration: const Duration(milliseconds: 500),
       ),
     );
   }
