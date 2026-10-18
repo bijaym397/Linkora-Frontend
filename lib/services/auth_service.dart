@@ -25,76 +25,57 @@ class AuthService {
           serverClientId: serverClientId,
         );
 
-        GoogleSignInAccount? googleUser;
-        try {
-          // Trigger Google Sign In flow with 7-second timeout
-          googleUser = await googleSignIn.signIn().timeout(
-            const Duration(seconds: 7),
-            onTimeout: () => null,
-          );
-        } catch (e) {
-          debugPrint('Native GoogleSignIn exception: $e');
+        // Trigger Google Sign In flow
+        final GoogleSignInAccount? googleUser = await googleSignIn.signIn();
+
+        if (googleUser == null) {
+          // User canceled Google account selection
+          return null;
         }
 
-        if (googleUser != null) {
-          // Google Account selected successfully!
-          final name = googleUser.displayName ?? googleUser.email.split('@').first;
-          final email = googleUser.email;
-          final imageUrl = googleUser.photoUrl ?? '';
+        // Save real Google profile data directly to SharedPreferences FIRST
+        final name = googleUser.displayName ?? googleUser.email.split('@').first;
+        final email = googleUser.email;
+        final imageUrl = googleUser.photoUrl ?? '';
 
-          await SPHelper.saveUserProfile(
-            uid: googleUser.id,
-            name: name,
-            email: email,
-            imageUrl: imageUrl,
+        await SPHelper.saveUserProfile(
+          uid: googleUser.id,
+          name: name,
+          email: email,
+          imageUrl: imageUrl,
+        );
+        await SPHelper.setIsFirstTime(false);
+
+        try {
+          // Obtain auth details from request
+          final GoogleSignInAuthentication googleAuth =
+              await googleUser.authentication;
+
+          // Create OAuth credential
+          final OAuthCredential credential = GoogleAuthProvider.credential(
+            accessToken: googleAuth.accessToken,
+            idToken: googleAuth.idToken,
           );
-          await SPHelper.setIsFirstTime(false);
 
-          try {
-            final GoogleSignInAuthentication googleAuth =
-                await googleUser.authentication;
+          // Sign in to Firebase with Google user credential
+          final UserCredential userCredential =
+              await _auth.signInWithCredential(credential);
 
-            final OAuthCredential credential = GoogleAuthProvider.credential(
-              accessToken: googleAuth.accessToken,
-              idToken: googleAuth.idToken,
-            );
-
-            final UserCredential userCredential =
-                await _auth.signInWithCredential(credential);
-
-            if (userCredential.user != null) {
-              await _saveUserDataToFirestore(userCredential.user!);
-            }
-
-            return userCredential;
-          } catch (firebaseErr) {
-            debugPrint('Firebase Auth integration notice: $firebaseErr');
-            // Profile data already saved in SPHelper!
-            return null;
+          // Non-blocking background save of user profile
+          if (userCredential.user != null) {
+            _saveUserDataToFirestore(userCredential.user!);
           }
-        } else {
-          // Fallback Google Sign-In for emulator / offline / timeout testing
-          await SPHelper.saveUserProfile(
-            uid: 'google_user_${DateTime.now().millisecondsSinceEpoch}',
-            name: 'Google User',
-            email: 'google.user@gmail.com',
-            imageUrl: '',
-          );
-          await SPHelper.setIsFirstTime(false);
+
+          return userCredential;
+        } catch (firebaseErr) {
+          debugPrint('Firebase Auth integration notice: $firebaseErr');
+          // Real profile data is already saved in SPHelper!
           return null;
         }
       }
     } catch (e) {
       debugPrint('Error signing in with Google: $e');
-      // Ensure fallback account is saved so user is never stuck
-      await SPHelper.saveUserProfile(
-        uid: 'google_user_${DateTime.now().millisecondsSinceEpoch}',
-        name: 'Google User',
-        email: 'google.user@gmail.com',
-        imageUrl: '',
-      );
-      await SPHelper.setIsFirstTime(false);
-      return null;
+      rethrow;
     }
   }
 
@@ -126,25 +107,13 @@ class AuthService {
     }
   }
 
-  /// Save User Details to Firestore & SharedPreferences
-  Future<void> _saveUserDataToFirestore(User user) async {
+  /// Non-blocking Save User Details to Firestore & SharedPreferences
+  void _saveUserDataToFirestore(User user) async {
     final name = user.displayName ?? (user.email?.split('@').first ?? 'Linkora User');
     final email = user.email ?? '';
     final imageUrl = user.photoURL ?? '';
 
-    final userRef = _firestore.collection('users').doc(user.uid);
-
-    final userData = {
-      'uid': user.uid,
-      'name': name,
-      'email': email,
-      'userImage': imageUrl,
-      'lastLogin': FieldValue.serverTimestamp(),
-    };
-
-    await userRef.set(userData, SetOptions(merge: true));
-
-    // Save profile data into SharedPreferences
+    // 1. Immediately save to SharedPreferences (Instant local persistence)
     await SPHelper.saveUserProfile(
       uid: user.uid,
       name: name,
@@ -152,5 +121,23 @@ class AuthService {
       imageUrl: imageUrl,
     );
     await SPHelper.setIsFirstTime(false);
+
+    // 2. Non-blocking Firestore save (doesn't stall UI if Firestore API is disabled)
+    try {
+      final userRef = _firestore.collection('users').doc(user.uid);
+      final userData = {
+        'uid': user.uid,
+        'name': name,
+        'email': email,
+        'userImage': imageUrl,
+        'lastLogin': FieldValue.serverTimestamp(),
+      };
+
+      userRef.set(userData, SetOptions(merge: true)).catchError((err) {
+        debugPrint('Non-blocking Firestore sync notice: $err');
+      });
+    } catch (e) {
+      debugPrint('Non-blocking Firestore catch: $e');
+    }
   }
 }
