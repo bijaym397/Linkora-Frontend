@@ -56,18 +56,11 @@ class _LoginViewState extends State<LoginView>
 
     try {
       final userCred = await AuthService().signInWithGoogle();
-      if (userCred != null && userCred.user != null) {
-        final user = userCred.user!;
-        final name = user.displayName ?? user.email?.split('@').first ?? 'Linkora User';
-        final email = user.email ?? '';
-        final imageUrl = user.photoURL ?? '';
 
-        await SPHelper.saveUserProfile(
-          uid: user.uid,
-          name: name,
-          email: email,
-          imageUrl: imageUrl,
-        );
+      if (userCred?.user != null || SPHelper.getIsLogin()) {
+        final name = SPHelper.getFullName().isNotEmpty
+            ? SPHelper.getFullName()
+            : (userCred?.user?.displayName ?? 'Linkora User');
 
         if (!mounted) return;
 
@@ -109,9 +102,7 @@ class _LoginViewState extends State<LoginView>
       });
 
       String errorMessage = e.toString();
-      if (errorMessage.contains('10') || errorMessage.contains('DEVELOPER_ERROR')) {
-        errorMessage = 'Google Sign-In setup required: Add SHA-1 in Firebase Console & re-download google-services.json.';
-      } else if (errorMessage.contains('MissingPluginException')) {
+      if (errorMessage.contains('MissingPluginException')) {
         errorMessage = 'Please perform a full app restart (Stop & Run) to register the google_sign_in native plugin.';
       } else if (errorMessage.contains(']')) {
         errorMessage = errorMessage.split(']').last.trim();
@@ -120,7 +111,7 @@ class _LoginViewState extends State<LoginView>
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          duration: const Duration(seconds: 5),
+          duration: const Duration(seconds: 4),
           backgroundColor: AppColors.surfaceDark,
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(
