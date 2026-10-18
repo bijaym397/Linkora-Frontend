@@ -1,11 +1,14 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:linkora/view/splash_view.dart';
+import 'common/sp_helper.dart';
 import 'firebase_options.dart';
 import 'linkora.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  await SPHelper.init();
 
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,

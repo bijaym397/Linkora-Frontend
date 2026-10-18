@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../common/app_colors.dart';
 import '../common/app_string.dart';
+import '../common/sp_helper.dart';
+import '../services/auth_service.dart';
 import 'login_view.dart';
 import 'search_view.dart';
 
@@ -364,12 +366,22 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
 
   // ================= TAB 3: PROFILE TAB PAGE =================
   Widget _buildProfileTabPage() {
+    final name = SPHelper.getFullName().isNotEmpty
+        ? SPHelper.getFullName()
+        : 'Linkora User';
+    final email = SPHelper.getEmailID().isNotEmpty
+        ? SPHelper.getEmailID()
+        : 'user@linkora.com';
+    final userImage = SPHelper.getUserImage();
+    final isLogin = SPHelper.getIsLogin();
+
     return SingleChildScrollView(
       key: const ValueKey('profile_tab'),
       physics: const BouncingScrollPhysics(),
       padding: const EdgeInsets.all(20),
       child: Column(
         children: [
+          // Profile Avatar
           Container(
             width: 90,
             height: 90,
@@ -385,41 +397,116 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
               ],
             ),
             child: ClipOval(
-              child: CustomPaint(
-                painter: _UserAvatarPainter(),
-              ),
+              child: userImage.isNotEmpty
+                  ? Image.network(
+                      userImage,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) => CustomPaint(
+                        painter: _UserAvatarPainter(),
+                      ),
+                    )
+                  : CustomPaint(
+                      painter: _UserAvatarPainter(),
+                    ),
             ),
           ),
           const SizedBox(height: 14),
-          const Text(
-            'Bijay Mandal',
-            style: TextStyle(
+
+          // Name
+          Text(
+            name,
+            style: const TextStyle(
               color: Color(0xFF0F172A),
               fontSize: 22,
               fontWeight: FontWeight.w800,
             ),
           ),
           const SizedBox(height: 4),
-          const Text(
-            'bijay@example.com',
-            style: TextStyle(
+
+          // Email
+          Text(
+            email,
+            style: const TextStyle(
               color: Color(0xFF64748B),
               fontSize: 14,
             ),
           ),
+
+          const SizedBox(height: 10),
+
+          // Login Status Badge
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            decoration: BoxDecoration(
+              color: isLogin
+                  ? const Color(0xFFDCFCE7)
+                  : const Color(0xFFFEF3C7),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: isLogin
+                    ? const Color(0xFF16A34A).withOpacity(0.3)
+                    : const Color(0xFFD97706).withOpacity(0.3),
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  isLogin ? Icons.verified_rounded : Icons.account_circle_outlined,
+                  size: 14,
+                  color: isLogin ? const Color(0xFF15803D) : const Color(0xFFB45309),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  isLogin ? 'Logged In via Google' : 'Guest Account',
+                  style: TextStyle(
+                    color: isLogin ? const Color(0xFF15803D) : const Color(0xFFB45309),
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+          ),
+
           const SizedBox(height: 28),
+
           _buildProfileMenuTile(Icons.person_outline_rounded, AppStrings.myProfile),
           _buildProfileMenuTile(Icons.favorite_outline_rounded, AppStrings.myWishlist),
           _buildProfileMenuTile(Icons.star_outline_rounded, AppStrings.rateApp),
           _buildProfileMenuTile(Icons.share_outlined, AppStrings.shareFriends),
           _buildProfileMenuTile(Icons.description_outlined, AppStrings.termsConditions),
-          _buildProfileMenuTile(Icons.logout_rounded, AppStrings.logout, isRed: true),
+          _buildProfileMenuTile(
+            isLogin ? Icons.logout_rounded : Icons.login_rounded,
+            isLogin ? AppStrings.logout : AppStrings.login,
+            isRed: isLogin,
+            onTap: () async {
+              if (isLogin) {
+                await AuthService().signOut();
+              }
+              if (!mounted) return;
+              Navigator.of(context).pushReplacement(
+                PageRouteBuilder(
+                  pageBuilder: (context, animation, secondaryAnimation) => const LoginView(),
+                  transitionsBuilder: (context, animation, secondaryAnimation, child) {
+                    return FadeTransition(opacity: animation, child: child);
+                  },
+                  transitionDuration: const Duration(milliseconds: 500),
+                ),
+              );
+            },
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildProfileMenuTile(IconData icon, String title, {bool isRed = false}) {
+  Widget _buildProfileMenuTile(
+    IconData icon,
+    String title, {
+    bool isRed = false,
+    VoidCallback? onTap,
+  }) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
@@ -441,17 +528,7 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
           ),
         ),
         trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 16, color: Color(0xFF94A3B8)),
-        onTap: () {
-          Navigator.of(context).push(
-            PageRouteBuilder(
-              pageBuilder: (context, animation, secondaryAnimation) => const LoginView(),
-              transitionsBuilder: (context, animation, secondaryAnimation, child) {
-                return FadeTransition(opacity: animation, child: child);
-              },
-              transitionDuration: const Duration(milliseconds: 400),
-            ),
-          );
-        },
+        onTap: onTap ?? () {},
       ),
     );
   }
@@ -649,7 +726,7 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
             children: [
               Container(
                 padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
+                decoration: const BoxDecoration(
                   color: Colors.white,
                   shape: BoxShape.circle,
                 ),

@@ -1,7 +1,10 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../common/app_string.dart';
+import '../common/sp_helper.dart';
+import 'home_view.dart';
 import 'landing_view.dart';
+import 'login_view.dart';
 
 class SplashView extends StatefulWidget {
   const SplashView({super.key});
@@ -102,17 +105,24 @@ class _SplashViewState extends State<SplashView>
     _initParticles();
     _controller.addStatusListener((status) {
       if (status == AnimationStatus.completed) {
-        _navigateToLanding();
+        _navigateNext();
       }
     });
     _controller.forward();
   }
 
-  void _navigateToLanding() {
+  void _navigateNext() {
     if (!mounted) return;
+    final isLogin = SPHelper.getIsLogin();
+    final isFirstTime = SPHelper.getIsFirstTime();
+
+    final Widget nextScreen = isLogin
+        ? const HomeView()
+        : (isFirstTime ? const LandingView() : const LoginView());
+
     Navigator.of(context).pushReplacement(
       PageRouteBuilder(
-        pageBuilder: (context, animation, secondaryAnimation) => const LandingView(),
+        pageBuilder: (context, animation, secondaryAnimation) => nextScreen,
         transitionsBuilder: (context, animation, secondaryAnimation, child) {
           return FadeTransition(opacity: animation, child: child);
         },
@@ -172,7 +182,7 @@ class _SplashViewState extends State<SplashView>
     return Scaffold(
       backgroundColor: const Color(0xFF050B18),
       body: GestureDetector(
-        onTap: _navigateToLanding,
+        onTap: _navigateNext,
         behavior: HitTestBehavior.opaque,
         child: Stack(
           children: [

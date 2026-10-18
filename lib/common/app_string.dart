@@ -56,6 +56,7 @@ class AppStrings {
   static const String forSale = 'For Sale';
   static const String forBuy = 'Buy';
   // Login Screen
+  static const String welcomeToLinkora = 'Welcome to Linkora';
   static const String welcomeBack = 'Welcome Back!';
   static const String signInSubtitle = 'Sign in to access your saved items, jobs, and messages.';
   static const String emailOrPhone = 'Email or Phone Number';

@@ -12,7 +12,20 @@
           "package_name": "com.example.linkora"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "121630284482-4hca2l0rfbp49m816eimmrjh1sd22v8f.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.linkora",
+            "certificate_hash": "f42313f4cf0037d65aae18293ef4cfb755945754"
+          }
+        },
+        {
+          "client_id": "121630284482-nd3lv7p885e2fi8u0a417pfdciuttd52.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyD0FI1MSgICnEeUsaG8Djf6XbV_mTNi6GE"
@@ -20,7 +33,19 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "121630284482-nd3lv7p885e2fi8u0a417pfdciuttd52.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "121630284482-pqissogurndpurn9trhsphqi0a0flj2v.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.linkora"
+              }
+            }
+          ]
         }
       }
     }

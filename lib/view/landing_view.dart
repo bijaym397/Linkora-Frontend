@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../common/app_colors.dart';
 import '../common/app_string.dart';
+import '../common/sp_helper.dart';
 import 'home_view.dart';
 import 'login_view.dart';
 
@@ -92,12 +93,13 @@ class _LandingViewState extends State<LandingView> {
     }
   }
 
-  void _finishOnboarding() {
+  void _finishOnboarding() async {
     _autoScrollTimer?.cancel();
+    await SPHelper.setIsFirstTime(false);
     if (!mounted) return;
     Navigator.of(context).pushReplacement(
       PageRouteBuilder(
-        pageBuilder: (context, animation, secondaryAnimation) => const HomeView(),
+        pageBuilder: (context, animation, secondaryAnimation) => const LoginView(),
         transitionsBuilder: (context, animation, secondaryAnimation, child) {
           return FadeTransition(opacity: animation, child: child);
         },
