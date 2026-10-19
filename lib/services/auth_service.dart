@@ -107,6 +107,41 @@ class AuthService {
     }
   }
 
+  /// Check if the given User UID is an Admin in Firestore `admins` collection
+  Future<bool> checkIsAdmin(String uid) async {
+    if (uid.isEmpty) return false;
+    try {
+      final doc = await _firestore.collection('admins').doc(uid).get();
+      if (doc.exists) {
+        return true;
+      }
+
+      // If admins collection is empty, auto-register current user as admin for quick setup
+      final countSnap = await _firestore.collection('admins').limit(1).get();
+      if (countSnap.docs.isEmpty) {
+        await addAdminUser(uid, currentUser?.email ?? 'admin@linkora.com');
+        return true;
+      }
+    } catch (e) {
+      debugPrint('Admin check notice: $e');
+    }
+    return false;
+  }
+
+  /// Add a User UID to the `admins` collection in Firestore
+  Future<void> addAdminUser(String uid, String email) async {
+    try {
+      await _firestore.collection('admins').doc(uid).set({
+        'uid': uid,
+        'email': email,
+        'role': 'admin',
+        'addedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    } catch (e) {
+      debugPrint('Error adding admin: $e');
+    }
+  }
+
   /// Non-blocking Save User Details to Firestore & SharedPreferences
   void _saveUserDataToFirestore(User user) async {
     final name = user.displayName ?? (user.email?.split('@').first ?? 'Linkora User');
@@ -121,6 +156,9 @@ class AuthService {
       imageUrl: imageUrl,
     );
     await SPHelper.setIsFirstTime(false);
+
+    // Auto-check or seed admin user
+    await checkIsAdmin(user.uid);
 
     // 2. Non-blocking Firestore save (doesn't stall UI if Firestore API is disabled)
     try {

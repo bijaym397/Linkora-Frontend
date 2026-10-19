@@ -3,8 +3,11 @@ import '../common/app_colors.dart';
 import '../common/app_string.dart';
 import '../common/sp_helper.dart';
 import '../services/auth_service.dart';
+import '../services/category_service.dart';
+import 'admin_category_view.dart';
 import 'login_view.dart';
 import 'search_view.dart';
+import 'terms_conditions_view.dart';
 
 class HomeView extends StatefulWidget {
   const HomeView({super.key});
@@ -16,6 +19,7 @@ class HomeView extends StatefulWidget {
 class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
   int _selectedBottomIndex = 0;
   bool _isWishlisted = false;
+  String _selectedMainCategoryId = 'all';
 
   late final AnimationController _fabPulseController;
   late final Animation<double> _fabPulseAnimation;
@@ -23,6 +27,8 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
+    CategoryService().seedDefaultCategories();
+
     _fabPulseController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1800),
@@ -471,11 +477,37 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
 
           const SizedBox(height: 28),
 
+          // Admin Category Management Menu Tile (Only visible if User UID is in `admins` collection)
+          FutureBuilder<bool>(
+            future: AuthService().checkIsAdmin(SPHelper.getUserID()),
+            builder: (context, snapshot) {
+              final isAdmin = snapshot.data ?? false;
+              if (!isAdmin) return const SizedBox.shrink();
+
+              return _buildProfileMenuTile(
+                Icons.admin_panel_settings_outlined,
+                'Manage Categories & Subcategories',
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(builder: (context) => const AdminCategoryView()),
+                  );
+                },
+              );
+            },
+          ),
           _buildProfileMenuTile(Icons.person_outline_rounded, AppStrings.myProfile),
           _buildProfileMenuTile(Icons.favorite_outline_rounded, AppStrings.myWishlist),
           _buildProfileMenuTile(Icons.star_outline_rounded, AppStrings.rateApp),
           _buildProfileMenuTile(Icons.share_outlined, AppStrings.shareFriends),
-          _buildProfileMenuTile(Icons.description_outlined, AppStrings.termsConditions),
+          _buildProfileMenuTile(
+            Icons.description_outlined,
+            AppStrings.termsConditions,
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (context) => const TermsConditionsView()),
+              );
+            },
+          ),
           _buildProfileMenuTile(
             isLogin ? Icons.logout_rounded : Icons.login_rounded,
             isLogin ? AppStrings.logout : AppStrings.login,
@@ -660,92 +692,98 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
     );
   }
 
-  /// 3. Shortcuts
+  /// 3. Main Categories (All, Electronics, Vehicles, Jobs, Services, etc.)
   Widget _buildTopActionShortcuts() {
-    return Row(
-      children: [
-        Expanded(
-          child: _buildShortcutCard(
-            label: AppStrings.buyAction,
-            icon: Icons.shopping_cart_rounded,
-            iconColor: const Color(0xFF2563EB),
-            bgColor: const Color(0xFFEFF6FF),
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: _buildShortcutCard(
-            label: AppStrings.sellAction,
-            icon: Icons.shopping_bag_rounded,
-            iconColor: const Color(0xFF0D9488),
-            bgColor: const Color(0xFFCCFBF1),
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: _buildShortcutCard(
-            label: AppStrings.findJobAction,
-            icon: Icons.work_rounded,
-            iconColor: const Color(0xFF1D4ED8),
-            bgColor: const Color(0xFFE0F2FE),
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: _buildShortcutCard(
-            label: AppStrings.hireWorkerAction,
-            icon: Icons.groups_rounded,
-            iconColor: const Color(0xFF3B82F6),
-            bgColor: const Color(0xFFEEF2FF),
-          ),
-        ),
-      ],
-    );
-  }
+    return StreamBuilder<List<CategoryModel>>(
+      stream: CategoryService().streamCategories(),
+      builder: (context, snapshot) {
+        final categories = (snapshot.hasData && snapshot.data!.isNotEmpty)
+            ? snapshot.data!
+            : [
+                CategoryModel(id: 'all', name: 'All', iconName: 'all', colorHex: '#2563EB', order: 0),
+                ...CategoryService.defaultCategories,
+              ];
 
-  Widget _buildShortcutCard({
-    required String label,
-    required IconData icon,
-    required Color iconColor,
-    required Color bgColor,
-  }) {
-    return Container(
-      height: 96,
-      decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: iconColor.withOpacity(0.12), width: 1),
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: () => _openGlobalSearch(label.toLowerCase()),
-          borderRadius: BorderRadius.circular(18),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  shape: BoxShape.circle,
+        return SizedBox(
+          height: 96,
+          child: ListView.builder(
+            scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
+            itemCount: categories.length,
+            itemBuilder: (context, index) {
+              final cat = categories[index];
+              final isSelected = _selectedMainCategoryId == cat.id;
+
+              return Container(
+                width: 76,
+                margin: const EdgeInsets.only(right: 10),
+                child: GestureDetector(
+                  onTap: () {
+                    setState(() {
+                      if (_selectedMainCategoryId == cat.id && cat.id != 'all') {
+                        _selectedMainCategoryId = 'all'; // Unselect back to 'All'
+                      } else {
+                        _selectedMainCategoryId = cat.id; // Select category
+                      }
+                    });
+                  },
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 250),
+                    decoration: BoxDecoration(
+                      color: isSelected
+                          ? cat.badgeColor.withOpacity(0.18)
+                          : const Color(0xFFF1F5F9),
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(
+                        color: isSelected ? cat.badgeColor : const Color(0xFFE2E8F0),
+                        width: isSelected ? 2.0 : 1.0,
+                      ),
+                      boxShadow: isSelected
+                          ? [
+                              BoxShadow(
+                                color: cat.badgeColor.withOpacity(0.2),
+                                blurRadius: 10,
+                                offset: const Offset(0, 3),
+                              ),
+                            ]
+                          : [],
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: isSelected ? cat.badgeColor : Colors.white,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            cat.iconData,
+                            color: isSelected ? Colors.white : cat.badgeColor,
+                            size: 22,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          cat.name,
+                          style: TextStyle(
+                            color: isSelected ? const Color(0xFF0F172A) : const Color(0xFF475569),
+                            fontSize: 12,
+                            fontWeight: isSelected ? FontWeight.w800 : FontWeight.bold,
+                          ),
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-                child: Icon(icon, color: iconColor, size: 22),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                label,
-                style: const TextStyle(
-                  color: Color(0xFF0F172A),
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                ),
-                textAlign: TextAlign.center,
-              ),
-            ],
+              );
+            },
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
@@ -811,15 +849,18 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
     );
   }
 
-  /// 5. Categories
+  /// 5. Sub Categories Section (Horizontal ListView)
   Widget _buildPopularCategoriesSection() {
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              AppStrings.popularCategories,
+              _selectedMainCategoryId == 'all'
+                  ? 'All Sub Categories'
+                  : 'Sub Categories',
               style: const TextStyle(
                 color: Color(0xFF0F172A),
                 fontSize: 18,
@@ -827,7 +868,7 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
               ),
             ),
             TextButton(
-              onPressed: () => _openGlobalSearch('categories'),
+              onPressed: () => _openGlobalSearch(_selectedMainCategoryId),
               child: Text(
                 AppStrings.seeAll,
                 style: const TextStyle(
@@ -840,37 +881,65 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
           ],
         ),
         const SizedBox(height: 14),
-        Row(
-          children: [
-            Expanded(
-              child: _buildCategoryItem(
-                label: AppStrings.electronics,
-                icon: Icons.tv_rounded,
-                badgeColor: const Color(0xFF3B82F6),
+        StreamBuilder<List<SubcategoryModel>>(
+          stream: CategoryService().streamSubcategories(_selectedMainCategoryId),
+          builder: (context, snapshot) {
+            final subcategories = (snapshot.hasData && snapshot.data!.isNotEmpty)
+                ? snapshot.data!
+                : CategoryService.defaultAllSubcategories;
+
+            return SizedBox(
+              height: 86,
+              child: ListView.builder(
+                scrollDirection: Axis.horizontal,
+                physics: const BouncingScrollPhysics(),
+                itemCount: subcategories.length,
+                itemBuilder: (context, index) {
+                  final subcat = subcategories[index];
+                  return Container(
+                    width: 76,
+                    margin: const EdgeInsets.only(right: 12),
+                    child: InkWell(
+                      onTap: () => _openGlobalSearch(subcat.name.toLowerCase()),
+                      borderRadius: BorderRadius.circular(14),
+                      child: Column(
+                        children: [
+                          Container(
+                            width: 52,
+                            height: 52,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF2563EB),
+                              borderRadius: BorderRadius.circular(16),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: const Color(0xFF2563EB).withOpacity(0.22),
+                                  blurRadius: 8,
+                                  offset: const Offset(0, 3),
+                                ),
+                              ],
+                            ),
+                            child: Icon(subcat.iconData, color: Colors.white, size: 24),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            subcat.name,
+                            style: const TextStyle(
+                              color: Color(0xFF1E293B),
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                            textAlign: TextAlign.center,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
               ),
-            ),
-            Expanded(
-              child: _buildCategoryItem(
-                label: AppStrings.vehicles,
-                icon: Icons.directions_car_filled_rounded,
-                badgeColor: const Color(0xFFF59E0B),
-              ),
-            ),
-            Expanded(
-              child: _buildCategoryItem(
-                label: AppStrings.jobs,
-                icon: Icons.work_rounded,
-                badgeColor: const Color(0xFF2563EB),
-              ),
-            ),
-            Expanded(
-              child: _buildCategoryItem(
-                label: AppStrings.services,
-                icon: Icons.groups_rounded,
-                badgeColor: const Color(0xFF10B981),
-              ),
-            ),
-          ],
+            );
+          },
         ),
       ],
     );

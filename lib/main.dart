@@ -1,9 +1,9 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'package:linkora/view/splash_view.dart';
 import 'common/sp_helper.dart';
 import 'firebase_options.dart';
 import 'linkora.dart';
+import 'view/splash_view.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
