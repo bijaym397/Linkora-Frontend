@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import '../common/app_colors.dart';
 import '../common/app_string.dart';
 import '../common/sp_helper.dart';
+import '../models/category_models.dart';
 import '../services/auth_service.dart';
 import '../services/category_service.dart';
 import 'admin_category_view.dart';
 import 'login_view.dart';
 import 'search_view.dart';
+import 'sell_product_listing_view.dart';
 import 'terms_conditions_view.dart';
 
 class HomeView extends StatefulWidget {
@@ -27,7 +29,6 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
-    CategoryService().seedDefaultCategories();
 
     _fabPulseController = AnimationController(
       vsync: this,
@@ -143,7 +144,13 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
               color: Colors.transparent,
               child: InkWell(
                 customBorder: const CircleBorder(),
-                onTap: () => _openGlobalSearch('laptop'),
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (context) => const SellProductListingView(),
+                    ),
+                  );
+                },
                 child: const Center(
                   child: Icon(
                     Icons.add_rounded,
@@ -164,18 +171,168 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
 
   /// Returns the corresponding view widget for each of the 4 bottom tabs
   Widget _buildSelectedTabPage(int index) {
+    final isLogin = SPHelper.getIsLogin();
+
     switch (index) {
       case 0:
         return _buildHomeTabPage();
       case 1:
-        return _buildFavoriteTabPage();
+        return isLogin
+            ? _buildFavoriteTabPage()
+            : _buildGuestLoginRequiredPrompt('Favorites', Icons.favorite_rounded);
       case 2:
-        return _buildChatTabPage();
+        return isLogin
+            ? _buildChatTabPage()
+            : _buildGuestLoginRequiredPrompt('Chats & Messages', Icons.chat_bubble_rounded);
       case 3:
         return _buildProfileTabPage();
       default:
         return _buildHomeTabPage();
     }
+  }
+
+  /// Animated Prompt Banner shown when Guest Users attempt to access Login-only Features
+  Widget _buildGuestLoginRequiredPrompt(String featureName, IconData icon) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0.0, end: 1.0),
+      duration: const Duration(milliseconds: 600),
+      curve: Curves.easeOutBack,
+      builder: (context, value, child) {
+        return Transform.scale(
+          scale: 0.85 + (0.15 * value),
+          child: Opacity(
+            opacity: value.clamp(0.0, 1.0),
+            child: child,
+          ),
+        );
+      },
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(28),
+          child: Container(
+            padding: const EdgeInsets.all(28),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(28),
+              border: Border.all(color: const Color(0xFFE2E8F0), width: 1.2),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.primaryBlue.withOpacity(0.08),
+                  blurRadius: 24,
+                  offset: const Offset(0, 8),
+                ),
+              ],
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Glowing Icon Badge
+                Container(
+                  width: 72,
+                  height: 72,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: const LinearGradient(
+                      colors: [
+                        AppColors.primaryCyan,
+                        AppColors.primaryLightBlue,
+                        AppColors.primaryBlue,
+                      ],
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppColors.primaryCyan.withOpacity(0.4),
+                        blurRadius: 16,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: Icon(icon, color: Colors.white, size: 36),
+                ),
+
+                const SizedBox(height: 20),
+
+                // Title
+                const Text(
+                  'Sign In Required',
+                  style: TextStyle(
+                    color: Color(0xFF0F172A),
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+
+                const SizedBox(height: 10),
+
+                // Subtitle
+                Text(
+                  'Please sign in to access your $featureName and unlock all marketplace features.',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Color(0xFF64748B),
+                    fontSize: 14,
+                    height: 1.4,
+                  ),
+                ),
+
+                const SizedBox(height: 28),
+
+                // "Sign In Now" Button
+                SizedBox(
+                  width: double.infinity,
+                  height: 52,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(16),
+                      gradient: AppColors.primaryGradient,
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x6600F2FE),
+                          blurRadius: 16,
+                          offset: Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.transparent,
+                        shadowColor: Colors.transparent,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                      ),
+                      onPressed: () {
+                        Navigator.of(context).push(
+                          PageRouteBuilder(
+                            pageBuilder: (context, animation, secondaryAnimation) =>
+                                const LoginView(),
+                            transitionsBuilder:
+                                (context, animation, secondaryAnimation, child) {
+                              return FadeTransition(
+                                  opacity: animation, child: child);
+                            },
+                            transitionDuration:
+                                const Duration(milliseconds: 400),
+                          ),
+                        );
+                      },
+                      child: const Text(
+                        'Sign In Now',
+                        style: TextStyle(
+                          color: Color(0xFF020617),
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   // ================= TAB 0: HOME TAB PAGE =================
@@ -567,6 +724,11 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
 
   /// 1. Top Header Bar
   Widget _buildTopHeaderBar() {
+    final isLogin = SPHelper.getIsLogin();
+    final userImage = SPHelper.getUserImage();
+    final name = SPHelper.getFullName();
+    final initialLetter = name.isNotEmpty ? name[0].toUpperCase() : 'U';
+
     return Row(
       children: [
         InkWell(
@@ -633,20 +795,69 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
           ],
         ),
         const SizedBox(width: 12),
-        Container(
-          width: 42,
-          height: 42,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(color: AppColors.primaryCyan, width: 2),
-          ),
-          child: ClipOval(
-            child: CustomPaint(
-              painter: _UserAvatarPainter(),
+
+        // User Avatar Button -> Tapping navigates to Profile Tab
+        GestureDetector(
+          onTap: () {
+            setState(() {
+              _selectedBottomIndex = 3; // Navigate to Profile Tab
+            });
+          },
+          child: Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: AppColors.primaryCyan, width: 2),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.primaryCyan.withOpacity(0.25),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
+            child: ClipOval(
+              child: _buildAvatarChild(isLogin, userImage, initialLetter),
             ),
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildAvatarChild(bool isLogin, String userImage, String initialLetter) {
+    if (!isLogin) {
+      // Guest User: show current default avatar painter
+      return CustomPaint(painter: _UserAvatarPainter());
+    }
+
+    if (userImage.isNotEmpty) {
+      // Logged in with profile photo URL
+      return Image.network(
+        userImage,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) => _buildInitialAvatar(initialLetter),
+      );
+    }
+
+    // Logged in without photo: show First Letter of Name
+    return _buildInitialAvatar(initialLetter);
+  }
+
+  Widget _buildInitialAvatar(String initialLetter) {
+    return Container(
+      color: const Color(0xFF2563EB),
+      child: Center(
+        child: Text(
+          initialLetter,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ),
     );
   }
 
@@ -884,9 +1095,29 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
         StreamBuilder<List<SubcategoryModel>>(
           stream: CategoryService().streamSubcategories(_selectedMainCategoryId),
           builder: (context, snapshot) {
-            final subcategories = (snapshot.hasData && snapshot.data!.isNotEmpty)
-                ? snapshot.data!
-                : CategoryService.defaultAllSubcategories;
+            final subcategories = snapshot.hasData ? snapshot.data! : <SubcategoryModel>[];
+
+            if (subcategories.isEmpty) {
+              return Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(vertical: 18),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: const Color(0xFFE2E8F0), width: 1),
+                ),
+                child: const Center(
+                  child: Text(
+                    'No subcategories found for this category',
+                    style: TextStyle(
+                      color: Color(0xFF94A3B8),
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+              );
+            }
 
             return SizedBox(
               height: 86,

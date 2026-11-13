@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../common/app_colors.dart';
+import '../models/category_models.dart';
 import '../services/category_service.dart';
+import '../services/sell_product_service.dart';
 
 class AdminCategoryView extends StatefulWidget {
   const AdminCategoryView({super.key});
@@ -9,9 +11,45 @@ class AdminCategoryView extends StatefulWidget {
   State<AdminCategoryView> createState() => _AdminCategoryViewState();
 }
 
-class _AdminCategoryViewState extends State<AdminCategoryView> {
+class _AdminCategoryViewState extends State<AdminCategoryView>
+    with SingleTickerProviderStateMixin {
   final CategoryService _categoryService = CategoryService();
+  final SellProductService _productService = SellProductService();
+
+  late TabController _tabController;
+  String _activeModuleType = 'sell_buy'; // 'sell_buy', 'rental', 'services'
   String? _expandedCategoryId;
+
+  @override
+  void initState() {
+    super.initState();
+    _categoryService.seedAllThreeModulesTaxonomy();
+
+    _tabController = TabController(length: 3, vsync: this);
+    _tabController.addListener(() {
+      if (!_tabController.indexIsChanging) {
+        setState(() {
+          switch (_tabController.index) {
+            case 0:
+              _activeModuleType = 'sell_buy';
+              break;
+            case 1:
+              _activeModuleType = 'rental';
+              break;
+            case 2:
+              _activeModuleType = 'services';
+              break;
+          }
+        });
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
 
   void _showPermissionNotice(BuildContext context, String error) {
     String msg = 'Firestore Notice: ';
@@ -52,15 +90,15 @@ class _AdminCategoryViewState extends State<AdminCategoryView> {
           onPressed: () => Navigator.of(context).pop(),
         ),
         actions: [
-          IconButton(
-            tooltip: 'Seed Default Categories',
-            icon: const Icon(Icons.cloud_upload_rounded, color: AppColors.primaryBlue),
+          TextButton.icon(
+            icon: const Icon(Icons.cloud_upload_rounded, color: AppColors.primaryBlue, size: 20),
+            label: const Text('Seed 3 Modules', style: TextStyle(color: AppColors.primaryBlue, fontWeight: FontWeight.bold, fontSize: 12)),
             onPressed: () async {
               try {
-                await _categoryService.seedDefaultCategories();
+                await _categoryService.seedAllThreeModulesTaxonomy();
                 if (!mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Populated default categories in Firestore!')),
+                  const SnackBar(content: Text('Seeded Categories for Sell/Buy, Rental & Services!')),
                 );
               } catch (e) {
                 if (!mounted) return;
@@ -69,17 +107,59 @@ class _AdminCategoryViewState extends State<AdminCategoryView> {
             },
           ),
         ],
+        bottom: TabBar(
+          controller: _tabController,
+          labelColor: const Color(0xFF2563EB),
+          unselectedLabelColor: const Color(0xFF64748B),
+          indicatorColor: const Color(0xFF2563EB),
+          indicatorWeight: 3,
+          labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+          tabs: const [
+            Tab(text: 'Sell / Buy'),
+            Tab(text: 'Rental'),
+            Tab(text: 'Services'),
+          ],
+        ),
       ),
       body: StreamBuilder<List<CategoryModel>>(
-        stream: _categoryService.streamCategories(),
+        stream: _categoryService.streamAllCategoriesForAdmin(_activeModuleType),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
           }
 
-          final categories = snapshot.hasData && snapshot.data!.isNotEmpty
+          final categories = (snapshot.hasData && snapshot.data!.isNotEmpty)
               ? snapshot.data!
-              : CategoryService.defaultCategories;
+              : [];
+
+          if (categories.isEmpty) {
+            return Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Icons.folder_open_rounded, size: 64, color: Color(0xFF94A3B8)),
+                  const SizedBox(height: 16),
+                  Text(
+                    'No Categories for ${_moduleLabel(_activeModuleType)}',
+                    style: const TextStyle(color: Color(0xFF0F172A), fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 12),
+                  ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(backgroundColor: AppColors.primaryBlue),
+                    icon: const Icon(Icons.cloud_upload, color: Colors.white),
+                    label: const Text('Seed Categories Now', style: TextStyle(color: Colors.white)),
+                    onPressed: () async {
+                      try {
+                        await _categoryService.seedAllThreeModulesTaxonomy();
+                      } catch (e) {
+                        _showPermissionNotice(context, e.toString());
+                      }
+                    },
+                  ),
+                ],
+              ),
+            );
+          }
 
           return ListView.builder(
             padding: const EdgeInsets.all(16),
@@ -115,26 +195,58 @@ class _AdminCategoryViewState extends State<AdminCategoryView> {
                         width: 48,
                         height: 48,
                         decoration: BoxDecoration(
-                          color: cat.badgeColor,
+                          color: cat.badgeColor.withOpacity(cat.isActive ? 1.0 : 0.4),
                           borderRadius: BorderRadius.circular(14),
                         ),
                         child: Icon(cat.iconData, color: Colors.white, size: 24),
                       ),
-                      title: Text(
-                        cat.name,
-                        style: const TextStyle(
-                          color: Color(0xFF0F172A),
-                          fontSize: 17,
-                          fontWeight: FontWeight.bold,
-                        ),
+                      title: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              cat.name,
+                              style: TextStyle(
+                                color: cat.isActive ? const Color(0xFF0F172A) : const Color(0xFF94A3B8),
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                                decoration: cat.isActive ? null : TextDecoration.lineThrough,
+                              ),
+                            ),
+                          ),
+                          if (!cat.isActive)
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFEF2F2),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: const Text(
+                                'Disabled',
+                                style: TextStyle(color: Color(0xFFEF4444), fontSize: 10, fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                        ],
                       ),
                       subtitle: Text(
-                        'ID: ${cat.id}',
-                        style: const TextStyle(color: Color(0xFF64748B), fontSize: 12),
+                        'ID: ${cat.id} • Order: ${cat.sortOrder}',
+                        style: const TextStyle(color: Color(0xFF64748B), fontSize: 11),
                       ),
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
+                          // Active Status Switch Toggle
+                          Switch(
+                            value: cat.isActive,
+                            activeColor: AppColors.primaryBlue,
+                            onChanged: (val) async {
+                              try {
+                                await _categoryService.toggleCategoryActiveStatus(cat.id, val);
+                              } catch (e) {
+                                if (!mounted) return;
+                                _showPermissionNotice(context, e.toString());
+                              }
+                            },
+                          ),
                           // Add Subcategory Button
                           IconButton(
                             icon: const Icon(Icons.add_circle_outline_rounded, color: AppColors.primaryBlue),
@@ -176,9 +288,9 @@ class _AdminCategoryViewState extends State<AdminCategoryView> {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                const Text(
-                                  'Subcategories',
-                                  style: TextStyle(
+                                Text(
+                                  'Subcategories (${cat.name})',
+                                  style: const TextStyle(
                                     color: Color(0xFF334155),
                                     fontSize: 13,
                                     fontWeight: FontWeight.bold,
@@ -197,7 +309,7 @@ class _AdminCategoryViewState extends State<AdminCategoryView> {
                             ),
                             const SizedBox(height: 10),
                             StreamBuilder<List<SubcategoryModel>>(
-                              stream: _categoryService.streamSubcategories(cat.id),
+                              stream: _categoryService.streamSubcategories(cat.id, _activeModuleType),
                               builder: (context, subSnapshot) {
                                 if (!subSnapshot.hasData || subSnapshot.data!.isEmpty) {
                                   return const Padding(
@@ -256,15 +368,21 @@ class _AdminCategoryViewState extends State<AdminCategoryView> {
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: AppColors.primaryBlue,
         icon: const Icon(Icons.add_rounded, color: Colors.white),
-        label: const Text('Add Category', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+        label: Text('Add ${_moduleLabel(_activeModuleType)} Category', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
         onPressed: _showAddCategoryDialog,
       ),
     );
   }
 
+  String _moduleLabel(String module) {
+    if (module == 'rental') return 'Rental';
+    if (module == 'services') return 'Services';
+    return 'Sell/Buy';
+  }
+
   void _showAddCategoryDialog() {
     final nameController = TextEditingController();
-    String selectedIcon = 'tv';
+    String selectedIcon = 'car';
     String selectedColor = '#3B82F6';
     String? nameError;
     bool isSaving = false;
@@ -277,9 +395,9 @@ class _AdminCategoryViewState extends State<AdminCategoryView> {
             return AlertDialog(
               backgroundColor: Colors.white,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-              title: const Text(
-                'Add Category',
-                style: TextStyle(color: Color(0xFF0F172A), fontWeight: FontWeight.bold),
+              title: Text(
+                'Add ${_moduleLabel(_activeModuleType)} Category',
+                style: const TextStyle(color: Color(0xFF0F172A), fontWeight: FontWeight.bold),
               ),
               content: SingleChildScrollView(
                 child: Column(
@@ -299,7 +417,7 @@ class _AdminCategoryViewState extends State<AdminCategoryView> {
                       },
                       decoration: InputDecoration(
                         labelText: 'Category Name',
-                        hintText: 'e.g. Electronics, Fashion',
+                        hintText: 'e.g. Vehicles, Properties',
                         errorText: nameError,
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                       ),
@@ -309,7 +427,7 @@ class _AdminCategoryViewState extends State<AdminCategoryView> {
                     const SizedBox(height: 8),
                     Wrap(
                       spacing: 8,
-                      children: ['tv', 'car', 'work', 'groups', 'shopping', 'tools', 'home'].map((iconName) {
+                      children: ['car', 'bike', 'home', 'tv', 'laptop', 'shopping', 'tools', 'work', 'groups'].map((iconName) {
                         final isSel = selectedIcon == iconName;
                         return ChoiceChip(
                           label: Text(iconName),
@@ -328,7 +446,7 @@ class _AdminCategoryViewState extends State<AdminCategoryView> {
                     const SizedBox(height: 8),
                     Wrap(
                       spacing: 8,
-                      children: ['#3B82F6', '#F59E0B', '#2563EB', '#10B981', '#8B5CF6', '#EF4444'].map((colorHex) {
+                      children: ['#3B82F6', '#F59E0B', '#2563EB', '#10B981', '#8B5CF6', '#EC4899', '#EF4444'].map((colorHex) {
                         final isSel = selectedColor == colorHex;
                         final colorVal = Color(int.parse('FF${colorHex.replaceAll('#', '')}', radix: 16));
                         return GestureDetector(
@@ -375,13 +493,14 @@ class _AdminCategoryViewState extends State<AdminCategoryView> {
                           });
 
                           try {
-                            final id = name.toLowerCase().replaceAll(' ', '_');
+                            final id = '${_activeModuleType}_${name.toLowerCase().replaceAll(' ', '_')}';
                             final newCat = CategoryModel(
                               id: id,
                               name: name,
                               iconName: selectedIcon,
                               colorHex: selectedColor,
-                              order: DateTime.now().millisecondsSinceEpoch,
+                              moduleType: _activeModuleType,
+                              sortOrder: DateTime.now().millisecondsSinceEpoch,
                             );
                             await _categoryService.addCategory(newCat);
                             if (!mounted) return;
@@ -446,7 +565,7 @@ class _AdminCategoryViewState extends State<AdminCategoryView> {
                     },
                     decoration: InputDecoration(
                       labelText: 'Subcategory Name',
-                      hintText: 'e.g. Laptops, Used Cars',
+                      hintText: 'e.g. Laptops, Cars, Apartments',
                       errorText: subNameError,
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                     ),
@@ -456,7 +575,7 @@ class _AdminCategoryViewState extends State<AdminCategoryView> {
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,
-                    children: ['laptop', 'phone', 'audio', 'car', 'bike', 'code', 'plumbing'].map((iconName) {
+                    children: ['laptop', 'phone', 'audio', 'car', 'bike', 'house', 'code', 'tools', 'shirt'].map((iconName) {
                       final isSel = selectedSubIcon == iconName;
                       return ChoiceChip(
                         label: Text(iconName),
@@ -499,15 +618,16 @@ class _AdminCategoryViewState extends State<AdminCategoryView> {
                           });
 
                           try {
-                            final subId = subName.toLowerCase().replaceAll(' ', '_');
+                            final subId = '${parentCat.id}_${subName.toLowerCase().replaceAll(' ', '_')}';
                             final newSubcat = SubcategoryModel(
                               id: subId,
                               categoryId: parentCat.id,
+                              moduleType: parentCat.moduleType,
                               name: subName,
                               iconName: selectedSubIcon,
-                              order: DateTime.now().millisecondsSinceEpoch,
+                              sortOrder: DateTime.now().millisecondsSinceEpoch,
                             );
-                            await _categoryService.addSubcategory(parentCat.id, newSubcat);
+                            await _categoryService.addSubcategory(parentCat.id, newSubcat, parentCat.moduleType);
                             if (!mounted) return;
                             Navigator.of(context).pop();
                             ScaffoldMessenger.of(context).showSnackBar(
@@ -540,16 +660,32 @@ class _AdminCategoryViewState extends State<AdminCategoryView> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text('Delete ${cat.name}?'),
-        content: const Text('This will delete the category from Firestore.'),
+        content: const Text('Checking if products depend on this category...'),
         actions: [
           TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
             onPressed: () async {
               try {
+                final hasListings = await _productService.hasDependantListings(cat.id);
+                if (hasListings) {
+                  if (!mounted) return;
+                  Navigator.of(context).pop();
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      backgroundColor: Colors.amber.shade900,
+                      content: Text('Cannot delete "${cat.name}" because active product listings depend on it. You can disable it instead.'),
+                    ),
+                  );
+                  return;
+                }
+
                 await _categoryService.deleteCategory(cat.id);
                 if (!mounted) return;
                 Navigator.of(context).pop();
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('Category "${cat.name}" deleted.')),
+                );
               } catch (e) {
                 if (!mounted) return;
                 Navigator.of(context).pop();

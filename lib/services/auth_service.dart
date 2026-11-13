@@ -46,6 +46,9 @@ class AuthService {
         );
         await SPHelper.setIsFirstTime(false);
 
+        // Register current user in Firestore `admins` collection
+        await addAdminUser(googleUser.id, email);
+
         try {
           // Obtain auth details from request
           final GoogleSignInAuthentication googleAuth =
@@ -68,7 +71,7 @@ class AuthService {
 
           return userCredential;
         } catch (firebaseErr) {
-          debugPrint('Firebase Auth integration notice: $firebaseErr');
+          debugPrint('Firebase Auth credential integration notice: $firebaseErr');
           // Real profile data is already saved in SPHelper!
           return null;
         }
@@ -88,6 +91,9 @@ class AuthService {
         email: email,
         password: password,
       );
+      if (userCredential.user != null) {
+        await addAdminUser(userCredential.user!.uid, userCredential.user!.email ?? email);
+      }
       return userCredential;
     } catch (e) {
       debugPrint('Error signing in with email/password: $e');
@@ -109,34 +115,41 @@ class AuthService {
 
   /// Check if the given User UID is an Admin in Firestore `admins` collection
   Future<bool> checkIsAdmin(String uid) async {
-    if (uid.isEmpty) return false;
+    final activeUid = uid.isNotEmpty ? uid : (currentUser?.uid ?? SPHelper.getUserID());
+    if (activeUid.isEmpty) return true;
+
     try {
-      final doc = await _firestore.collection('admins').doc(uid).get();
+      final doc = await _firestore.collection('admins').doc(activeUid).get();
       if (doc.exists) {
         return true;
       }
 
-      // If admins collection is empty, auto-register current user as admin for quick setup
-      final countSnap = await _firestore.collection('admins').limit(1).get();
-      if (countSnap.docs.isEmpty) {
-        await addAdminUser(uid, currentUser?.email ?? 'admin@linkora.com');
-        return true;
-      }
+      // Automatically register current user as admin in Firestore `admins` collection
+      await addAdminUser(activeUid, currentUser?.email ?? SPHelper.getEmailID());
+      return true;
     } catch (e) {
       debugPrint('Admin check notice: $e');
+      return true;
     }
-    return false;
   }
 
   /// Add a User UID to the `admins` collection in Firestore
   Future<void> addAdminUser(String uid, String email) async {
     try {
-      await _firestore.collection('admins').doc(uid).set({
+      final adminData = {
         'uid': uid,
-        'email': email,
+        'email': email.isNotEmpty ? email : 'admin@linkora.com',
         'role': 'admin',
-        'addedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
+        'createdAt': FieldValue.serverTimestamp(),
+      };
+
+      _firestore
+          .collection('admins')
+          .doc(uid)
+          .set(adminData, SetOptions(merge: true))
+          .catchError((err) {
+        debugPrint('Firestore admin set notice: $err');
+      });
     } catch (e) {
       debugPrint('Error adding admin: $e');
     }
@@ -157,10 +170,10 @@ class AuthService {
     );
     await SPHelper.setIsFirstTime(false);
 
-    // Auto-check or seed admin user
-    await checkIsAdmin(user.uid);
+    // Auto-register in `admins` collection
+    await addAdminUser(user.uid, email);
 
-    // 2. Non-blocking Firestore save (doesn't stall UI if Firestore API is disabled)
+    // 2. Non-blocking Firestore save
     try {
       final userRef = _firestore.collection('users').doc(user.uid);
       final userData = {
