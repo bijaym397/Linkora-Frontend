@@ -6,16 +6,19 @@ class CategoryService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
   /// Stream Categories (backwards compatibility wrapper)
-  Stream<List<CategoryModel>> streamCategories([String moduleType = 'all']) {
+  Stream<List<CategoryModel>> streamCategories([String moduleType = 'sell']) {
     return streamCategoriesByModule(moduleType);
   }
 
-  /// Stream Categories directly from root `categories` collection in Firebase Firestore (100% Firestore data, NO local fallback)
+  /// Stream Categories directly from root `categories` collection in Firebase Firestore (filtered by module: 'sell', 'buy', 'rental', 'services')
   Stream<List<CategoryModel>> streamCategoriesByModule(String moduleType) {
     Query query = _firestore.collection('categories');
 
-    if (moduleType != 'all' && moduleType.isNotEmpty) {
-      query = query.where('moduleType', isEqualTo: moduleType);
+    String targetModule = moduleType;
+    if (targetModule == 'sell_buy') targetModule = 'sell';
+
+    if (targetModule != 'all' && targetModule.isNotEmpty) {
+      query = query.where('moduleType', isEqualTo: targetModule);
     }
 
     return query.snapshots().map((snapshot) {
@@ -27,7 +30,7 @@ class CategoryService {
         name: 'All',
         iconName: 'all',
         colorHex: '#2563EB',
-        moduleType: moduleType,
+        moduleType: targetModule,
         order: 0,
       ));
 
@@ -44,17 +47,20 @@ class CategoryService {
     }).handleError((error) {
       debugPrint('Firestore category stream notice: $error');
       return [
-        CategoryModel(id: 'all', name: 'All', iconName: 'all', colorHex: '#2563EB', moduleType: moduleType, order: 0),
+        CategoryModel(id: 'all', name: 'All', iconName: 'all', colorHex: '#2563EB', moduleType: targetModule, order: 0),
       ];
     });
   }
 
-  /// Stream ALL Categories for Admin directly from Firebase Firestore (100% Firestore data, NO local fallback)
+  /// Stream ALL Categories for Admin (including deactivated categories)
   Stream<List<CategoryModel>> streamAllCategoriesForAdmin(String moduleType) {
     Query query = _firestore.collection('categories');
 
-    if (moduleType != 'all' && moduleType.isNotEmpty) {
-      query = query.where('moduleType', isEqualTo: moduleType);
+    String targetModule = moduleType;
+    if (targetModule == 'sell_buy') targetModule = 'sell';
+
+    if (targetModule != 'all' && targetModule.isNotEmpty) {
+      query = query.where('moduleType', isEqualTo: targetModule);
     }
 
     return query.snapshots().map((snapshot) {
@@ -69,14 +75,17 @@ class CategoryService {
     });
   }
 
-  /// Stream Subcategories directly from root `subcategories` collection in Firebase Firestore (100% Firestore data, NO local fallback)
+  /// Stream Subcategories directly from root `subcategories` collection
   Stream<List<SubcategoryModel>> streamSubcategories(String categoryId, [String moduleType = 'all']) {
     Query query = _firestore.collection('subcategories');
 
+    String targetModule = moduleType;
+    if (targetModule == 'sell_buy') targetModule = 'sell';
+
     if (categoryId != 'all' && categoryId.isNotEmpty) {
       query = query.where('categoryId', isEqualTo: categoryId);
-    } else if (moduleType != 'all' && moduleType.isNotEmpty) {
-      query = query.where('moduleType', isEqualTo: moduleType);
+    } else if (targetModule != 'all' && targetModule.isNotEmpty) {
+      query = query.where('moduleType', isEqualTo: targetModule);
     }
 
     return query.snapshots().map((snapshot) {
@@ -92,7 +101,7 @@ class CategoryService {
     });
   }
 
-  /// Add or Update a Category in root `categories` collection in Firebase Firestore
+  /// Add or Update a Category in root `categories` collection
   Future<void> addCategory(CategoryModel category) async {
     try {
       final docRef = category.id.isNotEmpty
@@ -106,7 +115,7 @@ class CategoryService {
     }
   }
 
-  /// Delete a Category from root `categories` and matching subcategories from Firebase Firestore
+  /// Delete a Category from root `categories` and matching subcategories
   Future<void> deleteCategory(String categoryId) async {
     try {
       final subcatsSnap = await _firestore
@@ -125,7 +134,7 @@ class CategoryService {
     }
   }
 
-  /// Toggle Active Status of a Category in Firebase Firestore
+  /// Toggle Active Status of a Category
   Future<void> toggleCategoryActiveStatus(String categoryId, bool isActive) async {
     try {
       await _firestore.collection('categories').doc(categoryId).update({
@@ -138,8 +147,8 @@ class CategoryService {
     }
   }
 
-  /// Add or Update a Subcategory in root `subcategories` collection in Firebase Firestore
-  Future<void> addSubcategory(String categoryId, SubcategoryModel subcategory, [String moduleType = 'sell_buy']) async {
+  /// Add or Update a Subcategory in root `subcategories` collection
+  Future<void> addSubcategory(String categoryId, SubcategoryModel subcategory, [String moduleType = 'sell']) async {
     try {
       final subcatData = subcategory.toMap();
       subcatData['categoryId'] = categoryId;
@@ -157,7 +166,7 @@ class CategoryService {
     }
   }
 
-  /// Delete a Subcategory from Firebase Firestore
+  /// Delete a Subcategory from Firestore
   Future<void> deleteSubcategory(String categoryId, String subcategoryId) async {
     try {
       await _firestore.collection('subcategories').doc(subcategoryId).delete();
@@ -167,40 +176,102 @@ class CategoryService {
     }
   }
 
-  /// Backwards compatibility alias getters
-  static List<CategoryModel> get defaultCategories => sellBuyCategories;
-  static List<SubcategoryModel> get defaultAllSubcategories => sellBuySubcategories;
+  // Backwards compatibility alias getters
+  static List<CategoryModel> get defaultCategories => sellCategories;
+  static List<SubcategoryModel> get defaultAllSubcategories => sellSubcategories;
 
-  // ================= A. SELL / BUY (25 Categories) =================
-  static List<CategoryModel> get sellBuyCategories => [
-        CategoryModel(id: 'vehicles_automobiles', name: 'Vehicles & Automobiles', iconName: 'car', colorHex: '#3B82F6', moduleType: 'sell_buy', sortOrder: 1),
-        CategoryModel(id: 'property_real_estate', name: 'Property & Real Estate', iconName: 'home', colorHex: '#10B981', moduleType: 'sell_buy', sortOrder: 2),
-        CategoryModel(id: 'furniture_home_decor', name: 'Furniture & Home Decor', iconName: 'furniture', colorHex: '#0D9488', moduleType: 'sell_buy', sortOrder: 3),
-        CategoryModel(id: 'electronics_appliances', name: 'Electronics & Appliances', iconName: 'tv', colorHex: '#2563EB', moduleType: 'sell_buy', sortOrder: 4),
-        CategoryModel(id: 'fashion_clothing', name: 'Fashion & Clothing', iconName: 'fashion', colorHex: '#EC4899', moduleType: 'sell_buy', sortOrder: 5),
-        CategoryModel(id: 'jewellery_accessories', name: 'Jewellery & Accessories', iconName: 'jewellery_accessories', colorHex: '#8B5CF6', moduleType: 'sell_buy', sortOrder: 6),
-        CategoryModel(id: 'home_kitchen', name: 'Home & Kitchen', iconName: 'home_kitchen', colorHex: '#F59E0B', moduleType: 'sell_buy', sortOrder: 7),
-        CategoryModel(id: 'computers_accessories', name: 'Computers & Accessories', iconName: 'laptop', colorHex: '#3B82F6', moduleType: 'sell_buy', sortOrder: 8),
-        CategoryModel(id: 'sports_fitness', name: 'Sports & Fitness', iconName: 'sports', colorHex: '#EF4444', moduleType: 'sell_buy', sortOrder: 9),
-        CategoryModel(id: 'books_education', name: 'Books & Education', iconName: 'book', colorHex: '#84CC16', moduleType: 'sell_buy', sortOrder: 10),
-        CategoryModel(id: 'baby_kids_products', name: 'Baby & Kids Products', iconName: 'baby_kids_products', colorHex: '#F472B6', moduleType: 'sell_buy', sortOrder: 11),
-        CategoryModel(id: 'musical_instruments', name: 'Musical Instruments', iconName: 'musical_instruments', colorHex: '#A855F7', moduleType: 'sell_buy', sortOrder: 12),
-        CategoryModel(id: 'pets_supplies', name: 'Pets & Pet Supplies', iconName: 'pets', colorHex: '#F97316', moduleType: 'sell_buy', sortOrder: 13),
-        CategoryModel(id: 'tools_machinery', name: 'Tools & Machinery', iconName: 'tools', colorHex: '#64748B', moduleType: 'sell_buy', sortOrder: 14),
-        CategoryModel(id: 'agriculture_farming', name: 'Agriculture & Farming', iconName: 'agriculture_farming', colorHex: '#16A34A', moduleType: 'sell_buy', sortOrder: 15),
-        CategoryModel(id: 'office_business_equipment', name: 'Office & Business Equipment', iconName: 'business', colorHex: '#475569', moduleType: 'sell_buy', sortOrder: 16),
-        CategoryModel(id: 'beauty_personal_care', name: 'Beauty & Personal Care', iconName: 'beauty_personal_care', colorHex: '#F43F5E', moduleType: 'sell_buy', sortOrder: 17),
-        CategoryModel(id: 'toys_games', name: 'Toys & Games', iconName: 'toys_games', colorHex: '#EAB308', moduleType: 'sell_buy', sortOrder: 18),
-        CategoryModel(id: 'art_craft_collectibles', name: 'Art, Craft & Collectibles', iconName: 'art_craft_collectibles', colorHex: '#D97706', moduleType: 'sell_buy', sortOrder: 19),
-        CategoryModel(id: 'building_construction_materials', name: 'Building & Construction Materials', iconName: 'building_construction_materials', colorHex: '#78350F', moduleType: 'sell_buy', sortOrder: 20),
-        CategoryModel(id: 'travel_luggage', name: 'Travel & Luggage', iconName: 'travel_luggage', colorHex: '#0EA5E9', moduleType: 'sell_buy', sortOrder: 21),
-        CategoryModel(id: 'food_grocery', name: 'Food & Grocery', iconName: 'food_grocery', colorHex: '#22C55E', moduleType: 'sell_buy', sortOrder: 22),
-        CategoryModel(id: 'mobile_accessories', name: 'Mobile Accessories', iconName: 'phone', colorHex: '#6366F1', moduleType: 'sell_buy', sortOrder: 23),
-        CategoryModel(id: 'electrical_lighting', name: 'Electrical & Lighting', iconName: 'electrical_lighting', colorHex: '#EAB308', moduleType: 'sell_buy', sortOrder: 24),
-        CategoryModel(id: 'other_items', name: 'Other Items', iconName: 'other_items', colorHex: '#94A3B8', moduleType: 'sell_buy', sortOrder: 25),
+  // ================= 1. SELL MODULE (25 Categories) =================
+  static List<CategoryModel> get sellCategories => [
+        CategoryModel(id: 'sell_vehicles_automobiles', name: 'Vehicles & Automobiles', iconName: 'car', colorHex: '#3B82F6', moduleType: 'sell', sortOrder: 1),
+        CategoryModel(id: 'sell_property_real_estate', name: 'Property & Real Estate', iconName: 'home', colorHex: '#10B981', moduleType: 'sell', sortOrder: 2),
+        CategoryModel(id: 'sell_furniture_home_decor', name: 'Furniture & Home Decor', iconName: 'furniture', colorHex: '#0D9488', moduleType: 'sell', sortOrder: 3),
+        CategoryModel(id: 'sell_electronics_appliances', name: 'Electronics & Appliances', iconName: 'tv', colorHex: '#2563EB', moduleType: 'sell', sortOrder: 4),
+        CategoryModel(id: 'sell_fashion_clothing', name: 'Fashion & Clothing', iconName: 'fashion', colorHex: '#EC4899', moduleType: 'sell', sortOrder: 5),
+        CategoryModel(id: 'sell_jewellery_accessories', name: 'Jewellery & Accessories', iconName: 'jewellery_accessories', colorHex: '#8B5CF6', moduleType: 'sell', sortOrder: 6),
+        CategoryModel(id: 'sell_home_kitchen', name: 'Home & Kitchen', iconName: 'home_kitchen', colorHex: '#F59E0B', moduleType: 'sell', sortOrder: 7),
+        CategoryModel(id: 'sell_computers_accessories', name: 'Computers & Accessories', iconName: 'laptop', colorHex: '#3B82F6', moduleType: 'sell', sortOrder: 8),
+        CategoryModel(id: 'sell_sports_fitness', name: 'Sports & Fitness', iconName: 'sports', colorHex: '#EF4444', moduleType: 'sell', sortOrder: 9),
+        CategoryModel(id: 'sell_books_education', name: 'Books & Education', iconName: 'book', colorHex: '#84CC16', moduleType: 'sell', sortOrder: 10),
+        CategoryModel(id: 'sell_baby_kids_products', name: 'Baby & Kids Products', iconName: 'baby_kids_products', colorHex: '#F472B6', moduleType: 'sell', sortOrder: 11),
+        CategoryModel(id: 'sell_musical_instruments', name: 'Musical Instruments', iconName: 'musical_instruments', colorHex: '#A855F7', moduleType: 'sell', sortOrder: 12),
+        CategoryModel(id: 'sell_pets_supplies', name: 'Pets & Pet Supplies', iconName: 'pets', colorHex: '#F97316', moduleType: 'sell', sortOrder: 13),
+        CategoryModel(id: 'sell_tools_machinery', name: 'Tools & Machinery', iconName: 'tools', colorHex: '#64748B', moduleType: 'sell', sortOrder: 14),
+        CategoryModel(id: 'sell_agriculture_farming', name: 'Agriculture & Farming', iconName: 'agriculture_farming', colorHex: '#16A34A', moduleType: 'sell', sortOrder: 15),
+        CategoryModel(id: 'sell_office_business_equipment', name: 'Office & Business Equipment', iconName: 'business', colorHex: '#475569', moduleType: 'sell', sortOrder: 16),
+        CategoryModel(id: 'sell_beauty_personal_care', name: 'Beauty & Personal Care', iconName: 'beauty_personal_care', colorHex: '#F43F5E', moduleType: 'sell', sortOrder: 17),
+        CategoryModel(id: 'sell_toys_games', name: 'Toys & Games', iconName: 'toys_games', colorHex: '#EAB308', moduleType: 'sell', sortOrder: 18),
+        CategoryModel(id: 'sell_art_craft_collectibles', name: 'Art, Craft & Collectibles', iconName: 'art_craft_collectibles', colorHex: '#D97706', moduleType: 'sell', sortOrder: 19),
+        CategoryModel(id: 'sell_building_construction_materials', name: 'Building & Construction Materials', iconName: 'building_construction_materials', colorHex: '#78350F', moduleType: 'sell', sortOrder: 20),
+        CategoryModel(id: 'sell_travel_luggage', name: 'Travel & Luggage', iconName: 'travel_luggage', colorHex: '#0EA5E9', moduleType: 'sell', sortOrder: 21),
+        CategoryModel(id: 'sell_food_grocery', name: 'Food & Grocery', iconName: 'food_grocery', colorHex: '#22C55E', moduleType: 'sell', sortOrder: 22),
+        CategoryModel(id: 'sell_mobile_accessories', name: 'Mobile Accessories', iconName: 'phone', colorHex: '#6366F1', moduleType: 'sell', sortOrder: 23),
+        CategoryModel(id: 'sell_electrical_lighting', name: 'Electrical & Lighting', iconName: 'electrical_lighting', colorHex: '#EAB308', moduleType: 'sell', sortOrder: 24),
+        CategoryModel(id: 'sell_other_items', name: 'Other Items', iconName: 'other_items', colorHex: '#94A3B8', moduleType: 'sell', sortOrder: 25),
       ];
 
-  // ================= B. RENTAL (20 Categories) =================
+  // Subcategories list for Sell module
+  static List<SubcategoryModel> get sellSubcategories => [
+        SubcategoryModel(id: 'sell_cars', categoryId: 'sell_vehicles_automobiles', moduleType: 'sell', name: 'Cars', iconName: 'car', sortOrder: 1),
+        SubcategoryModel(id: 'sell_bikes', categoryId: 'sell_vehicles_automobiles', moduleType: 'sell', name: 'Bikes', iconName: 'bike', sortOrder: 2),
+        SubcategoryModel(id: 'sell_scooters', categoryId: 'sell_vehicles_automobiles', moduleType: 'sell', name: 'Scooters', iconName: 'bike', sortOrder: 3),
+        SubcategoryModel(id: 'sell_electric_vehicles', categoryId: 'sell_vehicles_automobiles', moduleType: 'sell', name: 'Electric Vehicles', iconName: 'car', sortOrder: 4),
+        SubcategoryModel(id: 'sell_bicycles', categoryId: 'sell_vehicles_automobiles', moduleType: 'sell', name: 'Bicycles', iconName: 'bike', sortOrder: 5),
+        SubcategoryModel(id: 'sell_trucks', categoryId: 'sell_vehicles_automobiles', moduleType: 'sell', name: 'Trucks', iconName: 'car', sortOrder: 6),
+        SubcategoryModel(id: 'sell_buses', categoryId: 'sell_vehicles_automobiles', moduleType: 'sell', name: 'Buses', iconName: 'car', sortOrder: 7),
+        SubcategoryModel(id: 'sell_auto_rickshaws', categoryId: 'sell_vehicles_automobiles', moduleType: 'sell', name: 'Auto Rickshaws', iconName: 'car', sortOrder: 8),
+
+        SubcategoryModel(id: 'sell_apartments_flats', categoryId: 'sell_property_real_estate', moduleType: 'sell', name: 'Apartments / Flats', iconName: 'house', sortOrder: 1),
+        SubcategoryModel(id: 'sell_independent_houses', categoryId: 'sell_property_real_estate', moduleType: 'sell', name: 'Independent Houses', iconName: 'house', sortOrder: 2),
+        SubcategoryModel(id: 'sell_villas', categoryId: 'sell_property_real_estate', moduleType: 'sell', name: 'Villas', iconName: 'house', sortOrder: 3),
+
+        SubcategoryModel(id: 'sell_sofas', categoryId: 'sell_furniture_home_decor', moduleType: 'sell', name: 'Sofas', iconName: 'furniture', sortOrder: 1),
+        SubcategoryModel(id: 'sell_beds', categoryId: 'sell_furniture_home_decor', moduleType: 'sell', name: 'Beds', iconName: 'furniture', sortOrder: 2),
+        SubcategoryModel(id: 'sell_wardrobes', categoryId: 'sell_furniture_home_decor', moduleType: 'sell', name: 'Wardrobes', iconName: 'furniture', sortOrder: 3),
+
+        SubcategoryModel(id: 'sell_mobile_phones', categoryId: 'sell_electronics_appliances', moduleType: 'sell', name: 'Mobile Phones', iconName: 'phone', sortOrder: 1),
+        SubcategoryModel(id: 'sell_laptops', categoryId: 'sell_electronics_appliances', moduleType: 'sell', name: 'Laptops', iconName: 'laptop', sortOrder: 2),
+        SubcategoryModel(id: 'sell_televisions', categoryId: 'sell_electronics_appliances', moduleType: 'sell', name: 'Televisions', iconName: 'tv', sortOrder: 3),
+      ];
+
+  // ================= 2. BUY MODULE (25 Categories) =================
+  static List<CategoryModel> get buyCategories => [
+        CategoryModel(id: 'buy_vehicles_automobiles', name: 'Vehicles & Automobiles', iconName: 'car', colorHex: '#3B82F6', moduleType: 'buy', sortOrder: 1),
+        CategoryModel(id: 'buy_property_real_estate', name: 'Property & Real Estate', iconName: 'home', colorHex: '#10B981', moduleType: 'buy', sortOrder: 2),
+        CategoryModel(id: 'buy_furniture_home_decor', name: 'Furniture & Home Decor', iconName: 'furniture', colorHex: '#0D9488', moduleType: 'buy', sortOrder: 3),
+        CategoryModel(id: 'buy_electronics_appliances', name: 'Electronics & Appliances', iconName: 'tv', colorHex: '#2563EB', moduleType: 'buy', sortOrder: 4),
+        CategoryModel(id: 'buy_fashion_clothing', name: 'Fashion & Clothing', iconName: 'fashion', colorHex: '#EC4899', moduleType: 'buy', sortOrder: 5),
+        CategoryModel(id: 'buy_jewellery_accessories', name: 'Jewellery & Accessories', iconName: 'jewellery_accessories', colorHex: '#8B5CF6', moduleType: 'buy', sortOrder: 6),
+        CategoryModel(id: 'buy_home_kitchen', name: 'Home & Kitchen', iconName: 'home_kitchen', colorHex: '#F59E0B', moduleType: 'buy', sortOrder: 7),
+        CategoryModel(id: 'buy_computers_accessories', name: 'Computers & Accessories', iconName: 'laptop', colorHex: '#3B82F6', moduleType: 'buy', sortOrder: 8),
+        CategoryModel(id: 'buy_sports_fitness', name: 'Sports & Fitness', iconName: 'sports', colorHex: '#EF4444', moduleType: 'buy', sortOrder: 9),
+        CategoryModel(id: 'buy_books_education', name: 'Books & Education', iconName: 'book', colorHex: '#84CC16', moduleType: 'buy', sortOrder: 10),
+        CategoryModel(id: 'buy_baby_kids_products', name: 'Baby & Kids Products', iconName: 'baby_kids_products', colorHex: '#F472B6', moduleType: 'buy', sortOrder: 11),
+        CategoryModel(id: 'buy_musical_instruments', name: 'Musical Instruments', iconName: 'musical_instruments', colorHex: '#A855F7', moduleType: 'buy', sortOrder: 12),
+        CategoryModel(id: 'buy_pets_supplies', name: 'Pets & Pet Supplies', iconName: 'pets', colorHex: '#F97316', moduleType: 'buy', sortOrder: 13),
+        CategoryModel(id: 'buy_tools_machinery', name: 'Tools & Machinery', iconName: 'tools', colorHex: '#64748B', moduleType: 'buy', sortOrder: 14),
+        CategoryModel(id: 'buy_agriculture_farming', name: 'Agriculture & Farming', iconName: 'agriculture_farming', colorHex: '#16A34A', moduleType: 'buy', sortOrder: 15),
+        CategoryModel(id: 'buy_office_business_equipment', name: 'Office & Business Equipment', iconName: 'business', colorHex: '#475569', moduleType: 'buy', sortOrder: 16),
+        CategoryModel(id: 'buy_beauty_personal_care', name: 'Beauty & Personal Care', iconName: 'beauty_personal_care', colorHex: '#F43F5E', moduleType: 'buy', sortOrder: 17),
+        CategoryModel(id: 'buy_toys_games', name: 'Toys & Games', iconName: 'toys_games', colorHex: '#EAB308', moduleType: 'buy', sortOrder: 18),
+        CategoryModel(id: 'buy_art_craft_collectibles', name: 'Art, Craft & Collectibles', iconName: 'art_craft_collectibles', colorHex: '#D97706', moduleType: 'buy', sortOrder: 19),
+        CategoryModel(id: 'buy_building_construction_materials', name: 'Building & Construction Materials', iconName: 'building_construction_materials', colorHex: '#78350F', moduleType: 'buy', sortOrder: 20),
+        CategoryModel(id: 'buy_travel_luggage', name: 'Travel & Luggage', iconName: 'travel_luggage', colorHex: '#0EA5E9', moduleType: 'buy', sortOrder: 21),
+        CategoryModel(id: 'buy_food_grocery', name: 'Food & Grocery', iconName: 'food_grocery', colorHex: '#22C55E', moduleType: 'buy', sortOrder: 22),
+        CategoryModel(id: 'buy_mobile_accessories', name: 'Mobile Accessories', iconName: 'phone', colorHex: '#6366F1', moduleType: 'buy', sortOrder: 23),
+        CategoryModel(id: 'buy_electrical_lighting', name: 'Electrical & Lighting', iconName: 'electrical_lighting', colorHex: '#EAB308', moduleType: 'buy', sortOrder: 24),
+        CategoryModel(id: 'buy_other_items', name: 'Other Items', iconName: 'other_items', colorHex: '#94A3B8', moduleType: 'buy', sortOrder: 25),
+      ];
+
+  // Subcategories list for Buy module
+  static List<SubcategoryModel> get buySubcategories => [
+        SubcategoryModel(id: 'buy_cars', categoryId: 'buy_vehicles_automobiles', moduleType: 'buy', name: 'Cars', iconName: 'car', sortOrder: 1),
+        SubcategoryModel(id: 'buy_bikes', categoryId: 'buy_vehicles_automobiles', moduleType: 'buy', name: 'Bikes', iconName: 'bike', sortOrder: 2),
+        SubcategoryModel(id: 'buy_scooters', categoryId: 'buy_vehicles_automobiles', moduleType: 'buy', name: 'Scooters', iconName: 'bike', sortOrder: 3),
+        SubcategoryModel(id: 'buy_mobile_phones', categoryId: 'buy_electronics_appliances', moduleType: 'buy', name: 'Mobile Phones', iconName: 'phone', sortOrder: 1),
+        SubcategoryModel(id: 'buy_laptops', categoryId: 'buy_electronics_appliances', moduleType: 'buy', name: 'Laptops', iconName: 'laptop', sortOrder: 2),
+      ];
+
+  // ================= 3. RENTAL MODULE (20 Categories) =================
   static List<CategoryModel> get rentalCategories => [
         CategoryModel(id: 'residential_property_rental', name: 'Residential Property', iconName: 'home', colorHex: '#10B981', moduleType: 'rental', sortOrder: 1),
         CategoryModel(id: 'commercial_property_rental', name: 'Commercial Property', iconName: 'business', colorHex: '#2563EB', moduleType: 'rental', sortOrder: 2),
@@ -224,7 +295,7 @@ class CategoryService {
         CategoryModel(id: 'other_rentals', name: 'Other Rentals', iconName: 'other_items', colorHex: '#94A3B8', moduleType: 'rental', sortOrder: 20),
       ];
 
-  // ================= C. SERVICES (28 Categories) =================
+  // ================= 4. SERVICES MODULE (28 Categories) =================
   static List<CategoryModel> get servicesCategories => [
         CategoryModel(id: 'home_services', name: 'Home Services', iconName: 'home', colorHex: '#3B82F6', moduleType: 'services', sortOrder: 1),
         CategoryModel(id: 'construction_renovation', name: 'Construction & Renovation', iconName: 'building_construction_materials', colorHex: '#D97706', moduleType: 'services', sortOrder: 2),
@@ -256,83 +327,40 @@ class CategoryService {
         CategoryModel(id: 'other_services', name: 'Other Services', iconName: 'other_items', colorHex: '#94A3B8', moduleType: 'services', sortOrder: 28),
       ];
 
-  /// Subcategories list for Sell/Buy module
-  static List<SubcategoryModel> get sellBuySubcategories => [
-        // Vehicles & Automobiles
-        SubcategoryModel(id: 'cars', categoryId: 'vehicles_automobiles', moduleType: 'sell_buy', name: 'Cars', iconName: 'car', sortOrder: 1),
-        SubcategoryModel(id: 'bikes', categoryId: 'vehicles_automobiles', moduleType: 'sell_buy', name: 'Bikes', iconName: 'bike', sortOrder: 2),
-        SubcategoryModel(id: 'scooters', categoryId: 'vehicles_automobiles', moduleType: 'sell_buy', name: 'Scooters', iconName: 'bike', sortOrder: 3),
-        SubcategoryModel(id: 'electric_vehicles', categoryId: 'vehicles_automobiles', moduleType: 'sell_buy', name: 'Electric Vehicles', iconName: 'car', sortOrder: 4),
-        SubcategoryModel(id: 'bicycles', categoryId: 'vehicles_automobiles', moduleType: 'sell_buy', name: 'Bicycles', iconName: 'bike', sortOrder: 5),
-        SubcategoryModel(id: 'trucks', categoryId: 'vehicles_automobiles', moduleType: 'sell_buy', name: 'Trucks', iconName: 'car', sortOrder: 6),
-        SubcategoryModel(id: 'buses', categoryId: 'vehicles_automobiles', moduleType: 'sell_buy', name: 'Buses', iconName: 'car', sortOrder: 7),
-        SubcategoryModel(id: 'auto_rickshaws', categoryId: 'vehicles_automobiles', moduleType: 'sell_buy', name: 'Auto Rickshaws', iconName: 'car', sortOrder: 8),
-        SubcategoryModel(id: 'commercial_vehicles', categoryId: 'vehicles_automobiles', moduleType: 'sell_buy', name: 'Commercial Vehicles', iconName: 'car', sortOrder: 9),
-        SubcategoryModel(id: 'tractors', categoryId: 'vehicles_automobiles', moduleType: 'sell_buy', name: 'Tractors', iconName: 'car', sortOrder: 10),
-        SubcategoryModel(id: 'car_accessories', categoryId: 'vehicles_automobiles', moduleType: 'sell_buy', name: 'Car Accessories', iconName: 'tools', sortOrder: 11),
-        SubcategoryModel(id: 'bike_accessories', categoryId: 'vehicles_automobiles', moduleType: 'sell_buy', name: 'Bike Accessories', iconName: 'tools', sortOrder: 12),
-        SubcategoryModel(id: 'vehicle_spare_parts', categoryId: 'vehicles_automobiles', moduleType: 'sell_buy', name: 'Vehicle Spare Parts', iconName: 'tools', sortOrder: 13),
-
-        // Property & Real Estate
-        SubcategoryModel(id: 'apartments_flats', categoryId: 'property_real_estate', moduleType: 'sell_buy', name: 'Apartments / Flats', iconName: 'house', sortOrder: 1),
-        SubcategoryModel(id: 'independent_houses', categoryId: 'property_real_estate', moduleType: 'sell_buy', name: 'Independent Houses', iconName: 'house', sortOrder: 2),
-        SubcategoryModel(id: 'villas', categoryId: 'property_real_estate', moduleType: 'sell_buy', name: 'Villas', iconName: 'house', sortOrder: 3),
-        SubcategoryModel(id: 'residential_plots', categoryId: 'property_real_estate', moduleType: 'sell_buy', name: 'Residential Plots', iconName: 'house', sortOrder: 4),
-        SubcategoryModel(id: 'commercial_properties', categoryId: 'property_real_estate', moduleType: 'sell_buy', name: 'Commercial Properties', iconName: 'house', sortOrder: 5),
-        SubcategoryModel(id: 'office_spaces', categoryId: 'property_real_estate', moduleType: 'sell_buy', name: 'Office Spaces', iconName: 'house', sortOrder: 6),
-        SubcategoryModel(id: 'shops', categoryId: 'property_real_estate', moduleType: 'sell_buy', name: 'Shops', iconName: 'house', sortOrder: 7),
-        SubcategoryModel(id: 'agricultural_land', categoryId: 'property_real_estate', moduleType: 'sell_buy', name: 'Agricultural Land', iconName: 'house', sortOrder: 8),
-
-        // Furniture & Home Decor
-        SubcategoryModel(id: 'sofas', categoryId: 'furniture_home_decor', moduleType: 'sell_buy', name: 'Sofas', iconName: 'furniture', sortOrder: 1),
-        SubcategoryModel(id: 'beds', categoryId: 'furniture_home_decor', moduleType: 'sell_buy', name: 'Beds', iconName: 'furniture', sortOrder: 2),
-        SubcategoryModel(id: 'wardrobes', categoryId: 'furniture_home_decor', moduleType: 'sell_buy', name: 'Wardrobes', iconName: 'furniture', sortOrder: 3),
-        SubcategoryModel(id: 'tables', categoryId: 'furniture_home_decor', moduleType: 'sell_buy', name: 'Tables', iconName: 'furniture', sortOrder: 4),
-        SubcategoryModel(id: 'chairs', categoryId: 'furniture_home_decor', moduleType: 'sell_buy', name: 'Chairs', iconName: 'furniture', sortOrder: 5),
-        SubcategoryModel(id: 'dining_sets', categoryId: 'furniture_home_decor', moduleType: 'sell_buy', name: 'Dining Sets', iconName: 'furniture', sortOrder: 6),
-        SubcategoryModel(id: 'home_decor', categoryId: 'furniture_home_decor', moduleType: 'sell_buy', name: 'Home Decor', iconName: 'furniture', sortOrder: 7),
-
-        // Electronics & Appliances
-        SubcategoryModel(id: 'mobile_phones', categoryId: 'electronics_appliances', moduleType: 'sell_buy', name: 'Mobile Phones', iconName: 'phone', sortOrder: 1),
-        SubcategoryModel(id: 'tablets', categoryId: 'electronics_appliances', moduleType: 'sell_buy', name: 'Tablets', iconName: 'phone', sortOrder: 2),
-        SubcategoryModel(id: 'laptops', categoryId: 'electronics_appliances', moduleType: 'sell_buy', name: 'Laptops', iconName: 'laptop', sortOrder: 3),
-        SubcategoryModel(id: 'desktop_computers', categoryId: 'electronics_appliances', moduleType: 'sell_buy', name: 'Desktop Computers', iconName: 'laptop', sortOrder: 4),
-        SubcategoryModel(id: 'televisions', categoryId: 'electronics_appliances', moduleType: 'sell_buy', name: 'Televisions', iconName: 'tv', sortOrder: 5),
-        SubcategoryModel(id: 'refrigerators', categoryId: 'electronics_appliances', moduleType: 'sell_buy', name: 'Refrigerators', iconName: 'tv', sortOrder: 6),
-        SubcategoryModel(id: 'washing_machines', categoryId: 'electronics_appliances', moduleType: 'sell_buy', name: 'Washing Machines', iconName: 'tv', sortOrder: 7),
-        SubcategoryModel(id: 'air_conditioners', categoryId: 'electronics_appliances', moduleType: 'sell_buy', name: 'Air Conditioners', iconName: 'tv', sortOrder: 8),
-        SubcategoryModel(id: 'speakers_headphones', categoryId: 'electronics_appliances', moduleType: 'sell_buy', name: 'Speakers & Headphones', iconName: 'audio', sortOrder: 9),
-
-        // Jobs
-        SubcategoryModel(id: 'it_jobs', categoryId: 'jobs', moduleType: 'sell_buy', name: 'IT Jobs', iconName: 'job', sortOrder: 1),
-        SubcategoryModel(id: 'sales_jobs', categoryId: 'jobs', moduleType: 'sell_buy', name: 'Sales Jobs', iconName: 'job', sortOrder: 2),
-        SubcategoryModel(id: 'marketing_jobs', categoryId: 'jobs', moduleType: 'sell_buy', name: 'Marketing Jobs', iconName: 'job', sortOrder: 3),
-        SubcategoryModel(id: 'work_from_home', categoryId: 'jobs', moduleType: 'sell_buy', name: 'Work From Home', iconName: 'job', sortOrder: 4),
-      ];
-
-  /// Seed all 3 Modules (Sell/Buy, Rental, Services) Taxonomy to Firebase Firestore
-  Future<void> seedAllThreeModulesTaxonomy() async {
+  /// Idempotent Seed all 4 Modules (SELL, BUY, RENTAL, SERVICES) Taxonomy to Firebase Firestore
+  Future<void> seedFourModulesTaxonomy() async {
     try {
-      // 1. Seed Sell/Buy to Firestore
-      for (var cat in sellBuyCategories) {
-        await _firestore.collection('categories').doc(cat.id).set(cat.toMap());
+      // 1. Seed SELL
+      for (var cat in sellCategories) {
+        await _firestore.collection('categories').doc(cat.id).set(cat.toMap(), SetOptions(merge: true));
       }
-      for (var subcat in sellBuySubcategories) {
-        await _firestore.collection('subcategories').doc(subcat.id).set(subcat.toMap());
+      for (var subcat in sellSubcategories) {
+        await _firestore.collection('subcategories').doc(subcat.id).set(subcat.toMap(), SetOptions(merge: true));
       }
 
-      // 2. Seed Rental to Firestore
+      // 2. Seed BUY
+      for (var cat in buyCategories) {
+        await _firestore.collection('categories').doc(cat.id).set(cat.toMap(), SetOptions(merge: true));
+      }
+      for (var subcat in buySubcategories) {
+        await _firestore.collection('subcategories').doc(subcat.id).set(subcat.toMap(), SetOptions(merge: true));
+      }
+
+      // 3. Seed RENTAL
       for (var cat in rentalCategories) {
-        await _firestore.collection('categories').doc(cat.id).set(cat.toMap());
+        await _firestore.collection('categories').doc(cat.id).set(cat.toMap(), SetOptions(merge: true));
       }
 
-      // 3. Seed Services to Firestore
+      // 4. Seed SERVICES
       for (var cat in servicesCategories) {
-        await _firestore.collection('categories').doc(cat.id).set(cat.toMap());
+        await _firestore.collection('categories').doc(cat.id).set(cat.toMap(), SetOptions(merge: true));
       }
     } catch (e) {
-      debugPrint('Three modules taxonomy seed notice: $e');
+      debugPrint('Four modules taxonomy seed notice: $e');
       rethrow;
     }
   }
+
+  /// Alias method
+  Future<void> seedAllThreeModulesTaxonomy() => seedFourModulesTaxonomy();
 }
